@@ -122,7 +122,20 @@
                              ItemContainerStyle="{StaticResource LibraryListItemStyle}"
                              ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                              SelectionChanged="LibraryList_SelectionChanged"
-                             MouseDoubleClick="LibraryList_MouseDoubleClick">
+                             MouseDoubleClick="LibraryList_MouseDoubleClick"
+                             PreviewMouseRightButtonDown="LibraryList_PreviewMouseRightButtonDown">
+                        <ListBox.ContextMenu>
+                            <ContextMenu>
+                                <MenuItem Header="Folytatás / Indítás" Click="Continue_Click"/>
+                                <MenuItem Header="Következő rész" Click="Next_Click"/>
+                                <Separator/>
+                                <MenuItem Header="Átnevezés…" InputGestureText="F2" Click="Rename_Click"/>
+                                <MenuItem Header="Pozíció mentése…" Click="SavePosition_Click"/>
+                                <Separator/>
+                                <MenuItem Header="Eltávolítás a listából" Click="Remove_Click"
+                                          Foreground="{DynamicResource DangerBrush}"/>
+                            </ContextMenu>
+                        </ListBox.ContextMenu>
                         <ListBox.ItemTemplate>
                             <DataTemplate>
                                 <StackPanel>
@@ -163,6 +176,8 @@
                                 Margin="0,0,0,8" Click="Restart_Click"/>
                         <Button x:Name="SavePositionButton" Content="Pozíció mentése…" Style="{StaticResource SecondaryButton}"
                                 Margin="0,0,0,8" Click="SavePosition_Click"/>
+                        <Button x:Name="RenameButton" Content="Átnevezés…" Style="{StaticResource SecondaryButton}"
+                                Margin="0,0,0,8" Click="Rename_Click"/>
                         <TextBlock Text="Epizódok / fájlok" FontWeight="SemiBold" Margin="0,10,0,8"/>
                     </StackPanel>
 
@@ -192,7 +207,7 @@
 
         <DockPanel Grid.Row="5" Margin="0,12,0,0">
             <TextBlock x:Name="ShortcutHint" DockPanel.Dock="Right" Foreground="{DynamicResource MutedBrush}"
-                       Text="Enter: folytatás · N: következő · S: statisztika"/>
+                       Text="Enter: folytatás · N: következő · F2: átnevezés · S: statisztika"/>
             <TextBlock x:Name="StatusText" Foreground="{DynamicResource MutedBrush}" Text="Készen áll."/>
         </DockPanel>
     </Grid>

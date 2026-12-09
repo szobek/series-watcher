@@ -24,4 +24,21 @@ public class LibraryItemViewModelTests
         vm.StatusLabel.Should().Be("Folyamatban");
         vm.ProgressFraction.Should().BeApproximately(0.4, 0.001);
     }
+
+    [Fact]
+    public void Title_uses_DisplayTitle_after_rename()
+    {
+        var item = new LibraryItem
+        {
+            Title = "Raw.Folder.Name.1080p",
+            DisplayTitle = "Raw.Folder.Name.1080p",
+            FolderPath = @"D:\Shows\Raw"
+        };
+        var vm = new LibraryItemViewModel(item, "Kezdés", LibraryStatus.New, 0);
+
+        item.DisplayTitle = "Szép cím";
+
+        vm.Title.Should().Be("Szép cím");
+        item.EffectiveTitle.Should().Be("Szép cím");
+    }
 }

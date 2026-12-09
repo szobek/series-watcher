@@ -388,10 +388,26 @@ public partial class MainWindow : Window
 
     private void LibraryList_MouseDoubleClick(object sender, System.Windows.Input.MouseButtonEventArgs e) => Continue_Click(sender, e);
 
+    private void LibraryList_PreviewMouseRightButtonDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        var source = e.OriginalSource as DependencyObject;
+        while (source is not null && source is not ListBoxItem)
+        {
+            source = System.Windows.Media.VisualTreeHelper.GetParent(source);
+        }
+
+        if (source is ListBoxItem item)
+        {
+            item.IsSelected = true;
+            item.Focus();
+        }
+    }
+
     private void ShowDetails(LibraryItemViewModel vm)
     {
         DetailTitle.Text = vm.Title;
         DetailSubtitle.Text = $"{vm.KindLabel} · {vm.StatusLabel} · {vm.FolderPath}";
+        RenameButton.IsEnabled = true;
 
         _currentVideos = _scanner.Scan(vm.Item.FolderPath);
         EpisodeList.ItemsSource = _currentVideos
@@ -446,8 +462,28 @@ public partial class MainWindow : Window
         EpisodeList.ItemsSource = null;
         _currentVideos = [];
         SetActionEnabled(false);
+        RenameButton.IsEnabled = false;
         ContinueButton.Content = "Folytatás";
         NextButton.Visibility = Visibility.Visible;
+    }
+
+    private void Rename_Click(object sender, RoutedEventArgs e)
+    {
+        if (GetSelectedItem() is not { } vm)
+        {
+            return;
+        }
+
+        var dialog = new RenameDialog(vm.Item.EffectiveTitle) { Owner = this };
+        if (dialog.ShowDialog() != true)
+        {
+            return;
+        }
+
+        vm.Item.DisplayTitle = dialog.NewTitle;
+        _storage.Save(_settings);
+        ReloadLibraries(vm.Item.Id);
+        SetStatus($"Átnevezve: {dialog.NewTitle}");
     }
 
     private void AddLibrary_Click(object sender, RoutedEventArgs e)
@@ -851,6 +887,11 @@ public partial class MainWindow : Window
         if (e.Key == Key.N)
         {
             Next_Click(sender, e);
+            e.Handled = true;
+        }
+        else if (e.Key == Key.F2)
+        {
+            Rename_Click(sender, e);
             e.Handled = true;
         }
         else if (e.Key == Key.S && Keyboard.Modifiers == ModifierKeys.None)

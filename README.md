@@ -5,7 +5,7 @@ Windows asztali alkalmazás, amivel a **sorozat-** és **filmnézés** ott folyt
 [![Release](https://img.shields.io/github/v/release/szobek/series-watcher)](https://github.com/szobek/series-watcher/releases/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-**Aktuális verzió:** [v0.4.1](https://github.com/szobek/series-watcher/releases/tag/v0.4.1)
+**Aktuális verzió:** [v0.4.2](https://github.com/szobek/series-watcher/releases/tag/v0.4.2)
 
 ![Series Watcher főablak](docs/screenshots/main.png)
 
@@ -55,7 +55,7 @@ A főképernyő tetején egy kiemelt kártya mutatja, hol tartottál utoljára: 
 - Kereső a címek között
 - Szűrő: **Összes** / **Új** / **Folyamatban** / **Megnézve**
 - Státusz címkék és progress sáv minden tételnél
-- Tiszta megjelenített címek (torrent / scene tagek levágása)
+- Tiszta megjelenített címek (torrent / scene tagek levágása), **átnevezés** (F2 / jobb klikk)
 
 ### Progress és folytatás
 
@@ -147,6 +147,11 @@ SeriesWatcher/
 ```
 
 ## Verziótörténet
+
+### [v0.4.2](https://github.com/szobek/series-watcher/releases/tag/v0.4.2)
+
+- Címek átnevezése (gomb + F2)
+- Jobb klikkes menü a könyvtárlistán
 
 ### [v0.4.1](https://github.com/szobek/series-watcher/releases/tag/v0.4.1)
 
