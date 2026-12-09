@@ -15,12 +15,21 @@ public sealed class StorageService
     private readonly string _settingsPath;
 
     public StorageService()
-    {
-        var folder = Path.Combine(
+        : this(Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "SeriesWatcher");
-        Directory.CreateDirectory(folder);
-        _settingsPath = Path.Combine(folder, "settings.json");
+            "SeriesWatcher",
+            "settings.json"))
+    {
+    }
+
+    public StorageService(string settingsPath)
+    {
+        _settingsPath = settingsPath;
+        var folder = Path.GetDirectoryName(settingsPath);
+        if (!string.IsNullOrWhiteSpace(folder))
+        {
+            Directory.CreateDirectory(folder);
+        }
     }
 
     public string SettingsPath => _settingsPath;

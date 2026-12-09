@@ -7,7 +7,11 @@ Windows asztali alkalmazás, amivel a **sorozat-** és **filmnézés** ott folyt
 - Sorozat- vagy filmmappa hozzáadása
 - Videófájlok automatikus felismerése (`mkv`, `mp4`, `avi`, …)
 - Epizódsorrend (`S01E01`, `1x01`, …)
-- **Folytatás** a legutóbb elindított epizód / film után
+- **Hol tartasz** jelzés: aktuális rész + időbélyeg
+- **Folytatás** a mentett időponttól (VLC / MPC / PotPlayer / mpv seek)
+- **VLC:** pozíció automatikus kiolvasása HTTP felületen (nem kell kézzel figyelni)
+- Ha a rész majdnem a végén jár, sorozatnál automatikusan a következőre lép
+- Más lejátszónál bezárás után kézi pozíció mentés marad fallbacknek
 - Telepített médialejátszók felismerése (VLC, MPC-HC, PotPlayer, mpv, …)
 - Választható lejátszó; ha nincs, a rendszer alapértelmezett programja
 
@@ -25,6 +29,12 @@ A progressz helyi JSON fájlban van:
 dotnet restore
 dotnet build
 dotnet run
+```
+
+## Tesztek
+
+```powershell
+dotnet test SeriesWatcher.sln
 ```
 
 ## Publikálás (önálló exe)

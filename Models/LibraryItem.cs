@@ -7,6 +7,7 @@ public sealed class LibraryItem
     public required string FolderPath { get; set; }
     public LibraryKind Kind { get; set; } = LibraryKind.Series;
     public string? LastPlayedFilePath { get; set; }
+    public int LastPositionSeconds { get; set; }
     public DateTimeOffset? LastPlayedAt { get; set; }
     public int PlayCount { get; set; }
 }

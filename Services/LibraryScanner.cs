@@ -19,52 +19,10 @@ public sealed class LibraryScanner
         return EpisodeParser.Sort(files);
     }
 
-    public VideoEntry? ResolveContinueTarget(LibraryItem item, IReadOnlyList<VideoEntry> videos)
-    {
-        if (videos.Count == 0)
-        {
-            return null;
-        }
-
-        if (item.Kind == LibraryKind.Movie)
-        {
-            if (!string.IsNullOrWhiteSpace(item.LastPlayedFilePath))
-            {
-                var last = videos.FirstOrDefault(v =>
-                    string.Equals(v.FilePath, item.LastPlayedFilePath, StringComparison.OrdinalIgnoreCase));
-                if (last is not null)
-                {
-                    return last;
-                }
-            }
-
-            return videos[0];
-        }
-
-        if (string.IsNullOrWhiteSpace(item.LastPlayedFilePath))
-        {
-            return videos[0];
-        }
-
-        var index = videos.ToList().FindIndex(v =>
-            string.Equals(v.FilePath, item.LastPlayedFilePath, StringComparison.OrdinalIgnoreCase));
-
-        if (index < 0)
-        {
-            return videos[0];
-        }
-
-        // Folytatás: következő epizód a legutóbb elindított után.
-        if (index + 1 < videos.Count)
-        {
-            return videos[index + 1];
-        }
-
-        // Utolsó epizód után: újraindítás az elsőtől.
-        return videos[0];
-    }
-
-    public VideoEntry? ResolveReplayTarget(LibraryItem item, IReadOnlyList<VideoEntry> videos)
+    /// <summary>
+    /// Folytatás: ugyanaz a fájl a mentett pozíciótól (vagy az első, ha még nem volt lejátszás).
+    /// </summary>
+    public VideoEntry? ResolveResumeTarget(LibraryItem item, IReadOnlyList<VideoEntry> videos)
     {
         if (videos.Count == 0)
         {
@@ -79,6 +37,42 @@ public sealed class LibraryScanner
             {
                 return last;
             }
+        }
+
+        return videos[0];
+    }
+
+    /// <summary>
+    /// Következő rész: a legutóbbi utáni epizód az elejétől.
+    /// </summary>
+    public VideoEntry? ResolveNextTarget(LibraryItem item, IReadOnlyList<VideoEntry> videos)
+    {
+        if (videos.Count == 0)
+        {
+            return null;
+        }
+
+        if (item.Kind == LibraryKind.Movie)
+        {
+            return ResolveResumeTarget(item, videos);
+        }
+
+        if (string.IsNullOrWhiteSpace(item.LastPlayedFilePath))
+        {
+            return videos.Count > 1 ? videos[1] : videos[0];
+        }
+
+        var index = videos.ToList().FindIndex(v =>
+            string.Equals(v.FilePath, item.LastPlayedFilePath, StringComparison.OrdinalIgnoreCase));
+
+        if (index < 0)
+        {
+            return videos[0];
+        }
+
+        if (index + 1 < videos.Count)
+        {
+            return videos[index + 1];
         }
 
         return videos[0];
