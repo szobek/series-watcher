@@ -5,7 +5,7 @@ Windows asztali alkalmazás, amivel a **sorozat-** és **filmnézés** ott folyt
 [![Release](https://img.shields.io/github/v/release/szobek/series-watcher)](https://github.com/szobek/series-watcher/releases/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-**Aktuális verzió:** [v0.4.0](https://github.com/szobek/series-watcher/releases/tag/v0.4.0)
+**Aktuális verzió:** [v0.4.1](https://github.com/szobek/series-watcher/releases/tag/v0.4.1)
 
 ![Series Watcher főablak](docs/screenshots/main.png)
 
@@ -147,6 +147,11 @@ SeriesWatcher/
 ```
 
 ## Verziótörténet
+
+### [v0.4.1](https://github.com/szobek/series-watcher/releases/tag/v0.4.1)
+
+- Daylight / primary gomb kontraszt javítva
+- Magasabb főablak és dialógusok (`SizeToContent`)
 
 ### [v0.4.0](https://github.com/szobek/series-watcher/releases/tag/v0.4.0)
 
