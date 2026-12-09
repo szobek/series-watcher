@@ -33,6 +33,7 @@ public class StorageServiceTests : IDisposable
         var settings = new AppSettings
         {
             PreferredPlayerPath = @"C:\Program Files\VideoLAN\VLC\vlc.exe",
+            ThemeId = "forest",
             Libraries =
             [
                 new LibraryItem
@@ -60,6 +61,7 @@ public class StorageServiceTests : IDisposable
         var loaded = storage.Load();
 
         loaded.PreferredPlayerPath.Should().Be(settings.PreferredPlayerPath);
+        loaded.ThemeId.Should().Be("forest");
         loaded.Libraries.Should().HaveCount(2);
         loaded.Libraries[0].Title.Should().Be("Dark");
         loaded.Libraries[0].Kind.Should().Be(LibraryKind.Series);

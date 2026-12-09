@@ -23,6 +23,7 @@ public partial class MainWindow : Window
     private readonly PlayerLauncher _launcher = new();
     private readonly ProgressService _progress = new();
     private readonly StatsService _stats = new();
+    private readonly ThemeService _themes = new();
 
     private AppSettings _settings = new();
     private readonly ObservableCollection<LibraryItemViewModel> _libraries = [];
@@ -30,6 +31,7 @@ public partial class MainWindow : Window
     private LibraryItemViewModel? _continueTarget;
     private Forms.NotifyIcon? _tray;
     private bool _uiReady;
+    private bool _themeComboReady;
 
     public MainWindow()
     {
@@ -44,6 +46,8 @@ public partial class MainWindow : Window
         {
             _settings = _storage.Load();
             NormalizeLibraryTitles();
+            ApplyTheme(_settings.ThemeId, save: false);
+            InitThemeCombo();
             _uiReady = true;
             RefreshPlayers();
             ReloadLibraries();
@@ -794,6 +798,36 @@ public partial class MainWindow : Window
 
         _settings.PreferredPlayerPath = player.ExecutablePath;
         _storage.Save(_settings);
+    }
+
+    private void InitThemeCombo()
+    {
+        ThemeCombo.ItemsSource = _themes.Themes;
+        var current = _themes.GetTheme(_settings.ThemeId);
+        ThemeCombo.SelectedItem = current;
+        _themeComboReady = true;
+    }
+
+    private void ApplyTheme(string? themeId, bool save)
+    {
+        var theme = _themes.GetTheme(themeId);
+        _themes.Apply(theme.Id);
+        _settings.ThemeId = theme.Id;
+        if (save)
+        {
+            _storage.Save(_settings);
+        }
+    }
+
+    private void ThemeCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_themeComboReady || ThemeCombo.SelectedItem is not AppTheme theme)
+        {
+            return;
+        }
+
+        ApplyTheme(theme.Id, save: true);
+        SetStatus($"Téma: {theme.DisplayName}");
     }
 
     private void Window_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)

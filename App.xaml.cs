@@ -1,6 +1,7 @@
 ﻿using System.IO;
 using System.Windows;
 using System.Windows.Threading;
+using SeriesWatcher.Services;
 using MessageBox = System.Windows.MessageBox;
 
 namespace SeriesWatcher;
@@ -10,6 +11,16 @@ public partial class App : System.Windows.Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+
+        try
+        {
+            var settings = new StorageService().Load();
+            new ThemeService().Apply(settings.ThemeId);
+        }
+        catch
+        {
+            // Theme apply is best-effort before MainWindow loads.
+        }
 
         DispatcherUnhandledException += (_, args) =>
         {

@@ -5,7 +5,7 @@ Windows asztali alkalmazás, amivel a **sorozat-** és **filmnézés** ott folyt
 [![Release](https://img.shields.io/github/v/release/szobek/series-watcher)](https://github.com/szobek/series-watcher/releases/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-**Aktuális verzió:** [v0.3.1](https://github.com/szobek/series-watcher/releases/tag/v0.3.1)
+**Aktuális verzió:** [v0.4.0](https://github.com/szobek/series-watcher/releases/tag/v0.4.0)
 
 ![Series Watcher főablak](docs/screenshots/main.png)
 
@@ -43,7 +43,7 @@ Az alkalmazásban van közvetlen **VLC letöltése** link is.
 3. Kattints a **Folytatás most** / **Folytatás** gombra  
 4. Ha abbahagyod, a progress mentődik (VLC-nél automatikusan)
 
-## Funkciók (v0.3)
+## Funkciók (v0.4)
 
 ### Continue watching
 
@@ -82,6 +82,10 @@ Opcionális ablak a könyvtár állapotáról:
 - sorozat / film darabszám
 - kész / folyamatban státuszok
 - megnézett epizódok száma
+
+### Témák
+
+A fejlécben váltható: **Midnight**, **Forest**, **Amber**, **Daylight**. A választás mentődik.
 
 ### Kényelem
 
@@ -143,6 +147,11 @@ SeriesWatcher/
 ```
 
 ## Verziótörténet
+
+### [v0.4.0](https://github.com/szobek/series-watcher/releases/tag/v0.4.0)
+
+- Választható UI témák: Midnight, Forest, Amber, Daylight (mentődik)
+- DynamicResource brushok, Continu watching panel a témához igazodik
 
 ### [v0.3.1](https://github.com/szobek/series-watcher/releases/tag/v0.3.1)
 

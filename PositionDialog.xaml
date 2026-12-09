@@ -6,8 +6,8 @@
         Height="280"
         WindowStartupLocation="CenterOwner"
         ResizeMode="NoResize"
-        Background="{StaticResource BgBrush}"
-        Foreground="{StaticResource TextBrush}"
+        Background="{DynamicResource BgBrush}"
+        Foreground="{DynamicResource TextBrush}"
         FontFamily="Segoe UI"
         FontSize="14">
     <Grid Margin="20">
@@ -25,7 +25,7 @@
                    FontWeight="SemiBold"/>
         <TextBlock Grid.Row="1"
                    x:Name="FileLabel"
-                   Foreground="{StaticResource MutedBrush}"
+                   Foreground="{DynamicResource MutedBrush}"
                    TextWrapping="Wrap"
                    Margin="0,8,0,0"/>
 
@@ -36,15 +36,15 @@
         <TextBox x:Name="PositionBox"
                  Grid.Row="3"
                  Padding="10,8"
-                 Background="{StaticResource PanelAltBrush}"
-                 Foreground="{StaticResource TextBrush}"
-                 BorderBrush="{StaticResource BorderBrushKey}"
-                 CaretBrush="{StaticResource TextBrush}"/>
+                 Background="{DynamicResource PanelAltBrush}"
+                 Foreground="{DynamicResource TextBrush}"
+                 BorderBrush="{DynamicResource BorderBrushKey}"
+                 CaretBrush="{DynamicResource TextBrush}"/>
 
         <CheckBox x:Name="FinishedCheck"
                   Grid.Row="4"
                   Content="Kész a rész — ugrás a következőre"
-                  Foreground="{StaticResource TextBrush}"
+                  Foreground="{DynamicResource TextBrush}"
                   Margin="0,16,0,0"
                   VerticalAlignment="Top"/>
 

@@ -6,8 +6,8 @@
         Height="360"
         WindowStartupLocation="CenterOwner"
         ResizeMode="NoResize"
-        Background="{StaticResource BgBrush}"
-        Foreground="{StaticResource TextBrush}"
+        Background="{DynamicResource BgBrush}"
+        Foreground="{DynamicResource TextBrush}"
         FontFamily="Segoe UI"
         FontSize="14">
     <Grid Margin="20">
@@ -22,14 +22,14 @@
                    FontWeight="SemiBold"/>
 
         <StackPanel Grid.Row="1" Margin="0,16,0,0">
-            <TextBlock x:Name="LifetimeLabel" FontSize="28" FontWeight="SemiBold" Foreground="{StaticResource AccentBrush}"/>
-            <TextBlock Text="összes rögzített nézési idő" Foreground="{StaticResource MutedBrush}" Margin="0,4,0,16"/>
+            <TextBlock x:Name="LifetimeLabel" FontSize="28" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}"/>
+            <TextBlock Text="összes rögzített nézési idő" Foreground="{DynamicResource MutedBrush}" Margin="0,4,0,16"/>
 
             <TextBlock x:Name="LineLibraries" Margin="0,0,0,8"/>
             <TextBlock x:Name="LineCompleted" Margin="0,0,0,8"/>
             <TextBlock x:Name="LineInProgress" Margin="0,0,0,8"/>
             <TextBlock x:Name="LineEpisodes" Margin="0,0,0,8"/>
-            <TextBlock x:Name="LineTracked" Foreground="{StaticResource MutedBrush}"/>
+            <TextBlock x:Name="LineTracked" Foreground="{DynamicResource MutedBrush}"/>
         </StackPanel>
 
         <Button Grid.Row="2"
