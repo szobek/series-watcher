@@ -6,8 +6,9 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
     <DefaultItemExcludes>$(DefaultItemExcludes);SeriesWatcher.Tests\**</DefaultItemExcludes>
-    <Version>0.2.0</Version>
+    <Version>0.3.0</Version>
     <AssemblyTitle>Series Watcher</AssemblyTitle>
     <Product>Series Watcher</Product>
     <Description>Folytasd a sorozat- és filmnézést ott, ahol abbahagytad.</Description>

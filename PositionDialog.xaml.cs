@@ -1,5 +1,6 @@
 using System.Windows;
 using SeriesWatcher.Services;
+using MessageBox = System.Windows.MessageBox;
 
 namespace SeriesWatcher;
 

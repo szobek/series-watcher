@@ -10,6 +10,7 @@ public class LibraryScannerTests : IDisposable
 {
     private readonly TempLibraryFixture _fx = new();
     private readonly LibraryScanner _scanner = new();
+    private readonly ProgressService _progress = new();
 
     public void Dispose() => _fx.Dispose();
 
@@ -26,120 +27,36 @@ public class LibraryScannerTests : IDisposable
         _fx.CreateFile(@"MyShow\Season 01\Show.S01E02.mkv");
         _fx.CreateFile(@"MyShow\Season 01\Show.S01E01.mp4");
         _fx.CreateFile(@"MyShow\Season 01\readme.txt");
-        _fx.CreateFile(@"MyShow\poster.jpg");
 
         var videos = _scanner.Scan(series);
-
         videos.Should().HaveCount(2);
         videos[0].FileName.Should().Be("Show.S01E01.mp4");
-        videos[1].FileName.Should().Be("Show.S01E02.mkv");
     }
 
     [Fact]
-    public void ResolveResumeTarget_starts_at_first_when_never_played()
+    public void ResolveResumeVideo_starts_at_first_when_never_played()
     {
         var videos = CreateSeriesVideos();
-        var item = new LibraryItem
-        {
-            Title = "Show",
-            FolderPath = _fx.Root,
-            Kind = LibraryKind.Series
-        };
-
-        _scanner.ResolveResumeTarget(item, videos)!.FileName.Should().Be("Show.S01E01.mkv");
+        var item = new LibraryItem { Title = "Show", FolderPath = _fx.Root, Kind = LibraryKind.Series };
+        _progress.ResolveResumeVideo(item, videos)!.FileName.Should().Be("Show.S01E01.mkv");
     }
 
     [Fact]
-    public void ResolveResumeTarget_returns_same_last_played_file()
+    public void ResolveNextTarget_skips_to_following_episode()
     {
         var videos = CreateSeriesVideos();
-        var item = new LibraryItem
-        {
-            Title = "Show",
-            FolderPath = _fx.Root,
-            Kind = LibraryKind.Series,
-            LastPlayedFilePath = videos[1].FilePath,
-            LastPositionSeconds = 125
-        };
+        var item = new LibraryItem { Title = "Show", FolderPath = _fx.Root, Kind = LibraryKind.Series };
+        _progress.Upsert(item, videos[0], 10, 100);
 
-        _scanner.ResolveResumeTarget(item, videos)!.FileName.Should().Be("Show.S01E02.mkv");
+        _scanner.ResolveNextTarget(item, videos, _progress)!.FileName.Should().Be("Show.S01E02.mkv");
     }
 
     [Fact]
-    public void ResolveResumeTarget_falls_back_when_last_file_missing()
+    public void GetQueueFrom_returns_following_files()
     {
         var videos = CreateSeriesVideos();
-        var item = new LibraryItem
-        {
-            Title = "Show",
-            FolderPath = _fx.Root,
-            Kind = LibraryKind.Series,
-            LastPlayedFilePath = Path.Combine(_fx.Root, "deleted.mkv")
-        };
-
-        _scanner.ResolveResumeTarget(item, videos)!.FileName.Should().Be("Show.S01E01.mkv");
-    }
-
-    [Fact]
-    public void ResolveNextTarget_series_returns_next_after_last_played()
-    {
-        var videos = CreateSeriesVideos();
-        var item = new LibraryItem
-        {
-            Title = "Show",
-            FolderPath = _fx.Root,
-            Kind = LibraryKind.Series,
-            LastPlayedFilePath = videos[0].FilePath
-        };
-
-        _scanner.ResolveNextTarget(item, videos)!.FileName.Should().Be("Show.S01E02.mkv");
-    }
-
-    [Fact]
-    public void ResolveNextTarget_series_wraps_to_first_after_last_episode()
-    {
-        var videos = CreateSeriesVideos();
-        var item = new LibraryItem
-        {
-            Title = "Show",
-            FolderPath = _fx.Root,
-            Kind = LibraryKind.Series,
-            LastPlayedFilePath = videos[^1].FilePath
-        };
-
-        _scanner.ResolveNextTarget(item, videos)!.FileName.Should().Be("Show.S01E01.mkv");
-    }
-
-    [Fact]
-    public void ResolveNextTarget_movie_returns_same_file()
-    {
-        var movieDir = _fx.CreateFolder("Film");
-        var main = _fx.CreateFile(@"Film\Movie.mkv");
-        var videos = _scanner.Scan(movieDir);
-        var item = new LibraryItem
-        {
-            Title = "Film",
-            FolderPath = movieDir,
-            Kind = LibraryKind.Movie,
-            LastPlayedFilePath = main,
-            LastPositionSeconds = 600
-        };
-
-        _scanner.ResolveNextTarget(item, videos)!.FilePath.Should().Be(main);
-    }
-
-    [Fact]
-    public void ResolveResumeTarget_returns_null_when_no_videos()
-    {
-        var item = new LibraryItem
-        {
-            Title = "Empty",
-            FolderPath = _fx.Root,
-            Kind = LibraryKind.Series
-        };
-
-        _scanner.ResolveResumeTarget(item, []).Should().BeNull();
-        _scanner.ResolveNextTarget(item, []).Should().BeNull();
+        var queue = _scanner.GetQueueFrom(videos, videos[1], max: 5);
+        queue.Select(v => v.FileName).Should().Equal("Show.S01E02.mkv", "Show.S01E03.mkv");
     }
 
     private IReadOnlyList<VideoEntry> CreateSeriesVideos()

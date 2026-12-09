@@ -1,18 +1,33 @@
 using SeriesWatcher.Models;
+using SeriesWatcher.Services;
 
 namespace SeriesWatcher.ViewModels;
 
 public sealed class LibraryItemViewModel
 {
-    public LibraryItemViewModel(LibraryItem item, string? progressLabel = null)
+    public LibraryItemViewModel(
+        LibraryItem item,
+        string progressLabel,
+        LibraryStatus status,
+        double progressFraction)
     {
         Item = item;
-        ProgressLabel = progressLabel ?? string.Empty;
+        ProgressLabel = progressLabel;
+        Status = status;
+        ProgressFraction = progressFraction;
     }
 
     public LibraryItem Item { get; }
-    public string Title => Item.Title;
+    public string Title => Item.EffectiveTitle;
     public string FolderPath => Item.FolderPath;
     public string KindLabel => Item.Kind == LibraryKind.Series ? "Sorozat" : "Film";
-    public string ProgressLabel { get; set; }
+    public string ProgressLabel { get; }
+    public LibraryStatus Status { get; }
+    public double ProgressFraction { get; }
+    public string StatusLabel => Status switch
+    {
+        LibraryStatus.Watched => "Megnézve",
+        LibraryStatus.InProgress => "Folyamatban",
+        _ => "Új"
+    };
 }

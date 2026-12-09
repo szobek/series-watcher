@@ -19,33 +19,10 @@ public sealed class LibraryScanner
         return EpisodeParser.Sort(files);
     }
 
-    /// <summary>
-    /// Folytatás: ugyanaz a fájl a mentett pozíciótól (vagy az első, ha még nem volt lejátszás).
-    /// </summary>
-    public VideoEntry? ResolveResumeTarget(LibraryItem item, IReadOnlyList<VideoEntry> videos)
-    {
-        if (videos.Count == 0)
-        {
-            return null;
-        }
-
-        if (!string.IsNullOrWhiteSpace(item.LastPlayedFilePath))
-        {
-            var last = videos.FirstOrDefault(v =>
-                string.Equals(v.FilePath, item.LastPlayedFilePath, StringComparison.OrdinalIgnoreCase));
-            if (last is not null)
-            {
-                return last;
-            }
-        }
-
-        return videos[0];
-    }
-
-    /// <summary>
-    /// Következő rész: a legutóbbi utáni epizód az elejétől.
-    /// </summary>
-    public VideoEntry? ResolveNextTarget(LibraryItem item, IReadOnlyList<VideoEntry> videos)
+    public VideoEntry? ResolveNextTarget(
+        LibraryItem item,
+        IReadOnlyList<VideoEntry> videos,
+        ProgressService progress)
     {
         if (videos.Count == 0)
         {
@@ -54,27 +31,44 @@ public sealed class LibraryScanner
 
         if (item.Kind == LibraryKind.Movie)
         {
-            return ResolveResumeTarget(item, videos);
+            return progress.ResolveResumeVideo(item, videos);
         }
 
-        if (string.IsNullOrWhiteSpace(item.LastPlayedFilePath))
+        var current = progress.ResolveResumeVideo(item, videos);
+        if (current is null)
         {
-            return videos.Count > 1 ? videos[1] : videos[0];
+            return videos[0];
         }
 
         var index = videos.ToList().FindIndex(v =>
-            string.Equals(v.FilePath, item.LastPlayedFilePath, StringComparison.OrdinalIgnoreCase));
-
+            string.Equals(v.FilePath, current.FilePath, StringComparison.OrdinalIgnoreCase));
         if (index < 0)
         {
             return videos[0];
         }
 
-        if (index + 1 < videos.Count)
+        for (var i = index + 1; i < videos.Count; i++)
         {
-            return videos[index + 1];
+            var p = progress.Find(item, videos[i]);
+            if (p is not { Watched: true })
+            {
+                return videos[i];
+            }
         }
 
-        return videos[0];
+        return videos[(index + 1) % videos.Count];
+    }
+
+    public IReadOnlyList<VideoEntry> GetQueueFrom(IReadOnlyList<VideoEntry> videos, VideoEntry start, int max = 8)
+    {
+        var list = videos.ToList();
+        var index = list.FindIndex(v =>
+            string.Equals(v.FilePath, start.FilePath, StringComparison.OrdinalIgnoreCase));
+        if (index < 0)
+        {
+            return [start];
+        }
+
+        return list.Skip(index).Take(max).ToList();
     }
 }

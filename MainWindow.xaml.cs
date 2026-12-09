@@ -3,11 +3,15 @@ using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Navigation;
 using Microsoft.Win32;
 using SeriesWatcher.Models;
 using SeriesWatcher.Services;
 using SeriesWatcher.ViewModels;
+using Drawing = System.Drawing;
+using Forms = System.Windows.Forms;
+using MessageBox = System.Windows.MessageBox;
 
 namespace SeriesWatcher;
 
@@ -17,10 +21,15 @@ public partial class MainWindow : Window
     private readonly LibraryScanner _scanner = new();
     private readonly MediaPlayerDetector _playerDetector = new();
     private readonly PlayerLauncher _launcher = new();
+    private readonly ProgressService _progress = new();
+    private readonly StatsService _stats = new();
 
     private AppSettings _settings = new();
     private readonly ObservableCollection<LibraryItemViewModel> _libraries = [];
     private IReadOnlyList<VideoEntry> _currentVideos = [];
+    private LibraryItemViewModel? _continueTarget;
+    private Forms.NotifyIcon? _tray;
+    private bool _uiReady;
 
     public MainWindow()
     {
@@ -31,21 +40,132 @@ public partial class MainWindow : Window
 
     private void InitializeApp()
     {
-        _settings = _storage.Load();
-        RefreshPlayers();
-        ReloadLibraries();
-        SetStatus("Beállítások betöltve.");
+        try
+        {
+            _settings = _storage.Load();
+            NormalizeLibraryTitles();
+            _uiReady = true;
+            RefreshPlayers();
+            ReloadLibraries();
+            SetupTray();
+            SetStatus("Beállítások betöltve. Enter = folytatás, N = következő.");
+        }
+        catch (Exception ex)
+        {
+            _uiReady = true;
+            MessageBox.Show(
+                "Indítási hiba:\n" + ex.Message,
+                "Series Watcher",
+                MessageBoxButton.OK,
+                MessageBoxImage.Error);
+            SetStatus("Indítási hiba — részletek: %LocalAppData%\\SeriesWatcher\\crash.log");
+            try
+            {
+                var folder = Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                    "SeriesWatcher");
+                Directory.CreateDirectory(folder);
+                File.AppendAllText(Path.Combine(folder, "crash.log"), $"[{DateTime.Now}] Init: {ex}\n\n");
+            }
+            catch
+            {
+                // ignore
+            }
+        }
+    }
+
+    private void NormalizeLibraryTitles()
+    {
+        var changed = false;
+        foreach (var item in _settings.Libraries)
+        {
+            if (string.IsNullOrWhiteSpace(item.DisplayTitle))
+            {
+                item.DisplayTitle = TitleCleaner.FromFolderName(item.FolderPath);
+                changed = true;
+            }
+        }
+
+        if (changed)
+        {
+            _storage.Save(_settings);
+        }
+    }
+
+    private void SetupTray()
+    {
+        try
+        {
+            _tray = new Forms.NotifyIcon
+            {
+                Visible = true,
+                Text = "Series Watcher",
+                Icon = Drawing.SystemIcons.Application
+            };
+            _tray.DoubleClick += (_, _) => Dispatcher.BeginInvoke(RestoreFromTray);
+
+            var menu = new Forms.ContextMenuStrip();
+            menu.Items.Add("Folytatás most", null, (_, _) => Dispatcher.BeginInvoke(new Action(() => ContinueWatching_Click(this, new RoutedEventArgs()))));
+            menu.Items.Add("Megnyitás", null, (_, _) => Dispatcher.BeginInvoke(RestoreFromTray));
+            menu.Items.Add("Statisztika", null, (_, _) => Dispatcher.BeginInvoke(new Action(() => Stats_Click(this, new RoutedEventArgs()))));
+            menu.Items.Add(new Forms.ToolStripSeparator());
+            menu.Items.Add("Kilépés", null, (_, _) => Dispatcher.BeginInvoke(new Action(Close)));
+            _tray.ContextMenuStrip = menu;
+        }
+        catch
+        {
+            _tray?.Dispose();
+            _tray = null;
+        }
+    }
+
+    private void RestoreFromTray()
+    {
+        ShowInTaskbar = true;
+        Show();
+        if (WindowState == WindowState.Minimized)
+        {
+            WindowState = WindowState.Normal;
+        }
+
+        Activate();
+    }
+
+    private void Window_StateChanged(object? sender, EventArgs e)
+    {
+        // Csak a minimalizálás megy a tálcára — az X gomb ténylegesen kilép.
+        if (WindowState == WindowState.Minimized)
+        {
+            Hide();
+            ShowInTaskbar = false;
+            _tray?.ShowBalloonTip(
+                2000,
+                "Series Watcher",
+                "A tálcán fut. Dupla kattintás vagy jobb klikk: megnyitás.",
+                Forms.ToolTipIcon.Info);
+        }
+    }
+
+    private void Window_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
+    {
+        _tray?.Dispose();
+        _tray = null;
     }
 
     private void RefreshPlayers()
     {
         var players = _playerDetector.DetectInstalledPlayers().ToList();
-        PlayerCombo.ItemsSource = players;
+        // Seek-képes lejátszók előre, VLC legelőre.
+        players = players
+            .OrderByDescending(p => PlayerKindDetector.Detect(p.ExecutablePath) == PlayerKind.Vlc)
+            .ThenByDescending(p => PlayerKindDetector.SupportsSeek(PlayerKindDetector.Detect(p.ExecutablePath)))
+            .ThenBy(p => p.Name, StringComparer.OrdinalIgnoreCase)
+            .ToList();
 
+        PlayerCombo.ItemsSource = players;
         if (players.Count == 0)
         {
             PlayerCombo.SelectedItem = null;
-            SetStatus("Nem található telepített médialejátszó. A rendszer alapértelmezett programja lesz használva.");
             return;
         }
 
@@ -56,45 +176,199 @@ public partial class MainWindow : Window
                 string.Equals(p.ExecutablePath, _settings.PreferredPlayerPath, StringComparison.OrdinalIgnoreCase));
         }
 
-        PlayerCombo.SelectedItem = preferred ?? players[0];
+        // Ha a mentett preferencia nem tud seekelni, de van VLC, váltsunk VLC-re.
+        if (preferred is not null &&
+            !PlayerKindDetector.SupportsSeek(PlayerKindDetector.Detect(preferred.ExecutablePath)))
+        {
+            var vlc = players.FirstOrDefault(p => PlayerKindDetector.Detect(p.ExecutablePath) == PlayerKind.Vlc);
+            if (vlc is not null)
+            {
+                preferred = vlc;
+                _settings.PreferredPlayerPath = vlc.ExecutablePath;
+                _storage.Save(_settings);
+            }
+        }
+
+        preferred ??= players.FirstOrDefault(p => PlayerKindDetector.Detect(p.ExecutablePath) == PlayerKind.Vlc)
+                      ?? players.FirstOrDefault(p => PlayerKindDetector.SupportsSeek(PlayerKindDetector.Detect(p.ExecutablePath)))
+                      ?? players[0];
+
+        PlayerCombo.SelectedItem = preferred;
     }
 
     private void ReloadLibraries(Guid? selectId = null)
     {
         var keepId = selectId
                      ?? (LibraryList.SelectedItem as LibraryItemViewModel)?.Item.Id
-                     ?? _libraries.FirstOrDefault()?.Item.Id;
+                     ?? _continueTarget?.Item.Id;
+
+        ApplyLibraryFilter(keepId);
+        UpdateContinueWatching();
+    }
+
+    private void ApplyLibraryFilter(Guid? selectId = null)
+    {
+        if (!_uiReady || SearchBox is null || FilterCombo is null || LibraryList is null)
+        {
+            return;
+        }
+
+        var query = SearchBox.Text?.Trim() ?? string.Empty;
+        var filter = GetSelectedFilter();
 
         _libraries.Clear();
         foreach (var item in _settings.Libraries.OrderByDescending(l => l.LastPlayedAt ?? DateTimeOffset.MinValue))
         {
-            _libraries.Add(new LibraryItemViewModel(item, BuildProgressLabel(item)));
+            if (string.IsNullOrWhiteSpace(item.DisplayTitle))
+            {
+                item.DisplayTitle = TitleCleaner.FromFolderName(item.FolderPath);
+            }
+
+            var videos = _scanner.Scan(item.FolderPath);
+            var status = _progress.GetStatus(item, videos);
+            if (filter != LibraryFilter.All)
+            {
+                var wanted = filter switch
+                {
+                    LibraryFilter.New => LibraryStatus.New,
+                    LibraryFilter.InProgress => LibraryStatus.InProgress,
+                    LibraryFilter.Watched => LibraryStatus.Watched,
+                    _ => status
+                };
+                if (status != wanted)
+                {
+                    continue;
+                }
+            }
+
+            if (!string.IsNullOrWhiteSpace(query))
+            {
+                var hay = $"{item.EffectiveTitle} {item.FolderPath} {item.Title}";
+                if (!hay.Contains(query, StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+            }
+
+            var resume = _progress.ResolveResumeVideo(item, videos);
+            var fraction = resume is null ? 0 : _progress.GetFraction(_progress.Find(item, resume));
+            if (status == LibraryStatus.Watched)
+            {
+                fraction = 1;
+            }
+
+            _libraries.Add(new LibraryItemViewModel(item, BuildProgressLabel(item, resume), status, fraction));
         }
 
-        if (keepId is Guid id)
+        if (selectId is Guid id)
         {
             LibraryList.SelectedItem = _libraries.FirstOrDefault(vm => vm.Item.Id == id);
         }
-        else if (_libraries.Count > 0)
+        else if (_libraries.Count > 0 && LibraryList.SelectedItem is null)
         {
             LibraryList.SelectedIndex = 0;
         }
-        else
+        else if (_libraries.Count == 0)
         {
             ClearDetails();
         }
     }
 
-    private string BuildProgressLabel(LibraryItem item)
+    private LibraryFilter GetSelectedFilter()
     {
-        if (string.IsNullOrWhiteSpace(item.LastPlayedFilePath))
+        if (FilterCombo.SelectedItem is ComboBoxItem { Tag: string tag } &&
+            Enum.TryParse<LibraryFilter>(tag, out var filter))
         {
-            return "Hol tartasz: még nem indult";
+            return filter;
         }
 
-        var name = Path.GetFileName(item.LastPlayedFilePath);
-        var time = PlaybackTime.Format(item.LastPositionSeconds);
-        return $"Hol tartasz: {name} · {time}";
+        return LibraryFilter.All;
+    }
+
+    private void UpdateContinueWatching()
+    {
+        _continueTarget = _settings.Libraries
+            .Select(item =>
+            {
+                var videos = _scanner.Scan(item.FolderPath);
+                var status = _progress.GetStatus(item, videos);
+                if (status == LibraryStatus.Watched || videos.Count == 0)
+                {
+                    return null;
+                }
+
+                var resume = _progress.ResolveResumeVideo(item, videos);
+                if (resume is null)
+                {
+                    return null;
+                }
+
+                return new
+                {
+                    Item = item,
+                    Resume = resume,
+                    Seconds = _progress.GetResumeSeconds(item, resume),
+                    Last = item.LastPlayedAt ?? DateTimeOffset.MinValue
+                };
+            })
+            .Where(x => x is not null)
+            .OrderByDescending(x => x!.Last)
+            .Select(x =>
+            {
+                var videos = _scanner.Scan(x!.Item.FolderPath);
+                var status = _progress.GetStatus(x.Item, videos);
+                return new LibraryItemViewModel(
+                    x.Item,
+                    BuildProgressLabel(x.Item, x.Resume),
+                    status,
+                    _progress.GetFraction(_progress.Find(x.Item, x.Resume)));
+            })
+            .FirstOrDefault();
+
+        if (_continueTarget is null)
+        {
+            ContinueWatchingPanel.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        var videos = _scanner.Scan(_continueTarget.Item.FolderPath);
+        var resume = _progress.ResolveResumeVideo(_continueTarget.Item, videos)!;
+        var seconds = _progress.GetResumeSeconds(_continueTarget.Item, resume);
+
+        ContinueWatchingPanel.Visibility = Visibility.Visible;
+        ContinueTitle.Text = _continueTarget.Title;
+        ContinueSubtitle.Text = $"{resume.DisplayName} · {PlaybackTime.Format(seconds)}";
+    }
+
+    private string BuildProgressLabel(LibraryItem item, VideoEntry? resume)
+    {
+        if (resume is null || string.IsNullOrWhiteSpace(item.LastPlayedFilePath) && _progress.Find(item, resume) is null)
+        {
+            var first = resume;
+            return first is null
+                ? "Hol tartasz: még nem indult"
+                : $"Kezdés: {TitleCleaner.ShortFileLabel(first.FilePath)}";
+        }
+
+        var progress = _progress.Find(item, resume);
+        var time = PlaybackTime.Format(progress?.PositionSeconds ?? item.LastPositionSeconds);
+        var label = TitleCleaner.ShortFileLabel(resume.FilePath);
+        if (progress?.Watched == true)
+        {
+            return $"Hol tartasz: {label} · kész";
+        }
+
+        return $"Hol tartasz: {label} · {time}";
+    }
+
+    private void SearchOrFilter_Changed(object sender, RoutedEventArgs e)
+    {
+        if (!_uiReady)
+        {
+            return;
+        }
+
+        ApplyLibraryFilter();
     }
 
     private void LibraryList_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -108,76 +382,80 @@ public partial class MainWindow : Window
         ShowDetails(vm);
     }
 
+    private void LibraryList_MouseDoubleClick(object sender, System.Windows.Input.MouseButtonEventArgs e) => Continue_Click(sender, e);
+
     private void ShowDetails(LibraryItemViewModel vm)
     {
         DetailTitle.Text = vm.Title;
-        DetailSubtitle.Text = $"{vm.KindLabel} · {vm.FolderPath}";
+        DetailSubtitle.Text = $"{vm.KindLabel} · {vm.StatusLabel} · {vm.FolderPath}";
 
         _currentVideos = _scanner.Scan(vm.Item.FolderPath);
-        EpisodeList.ItemsSource = _currentVideos;
+        EpisodeList.ItemsSource = _currentVideos
+            .Select(v =>
+            {
+                var p = _progress.Find(vm.Item, v);
+                return new EpisodeRowViewModel(v, p, _progress.GetFraction(p));
+            })
+            .ToList();
 
-        var resume = _scanner.ResolveResumeTarget(vm.Item, _currentVideos);
+        var resume = _progress.ResolveResumeVideo(vm.Item, _currentVideos);
         if (resume is null)
         {
             ProgressLabel.Text = "Nincs lejátszható videófájl a mappában.";
             ResumeHintLabel.Text = string.Empty;
-            ContinueButton.IsEnabled = false;
-            NextButton.IsEnabled = false;
-            RestartButton.IsEnabled = false;
-            SavePositionButton.IsEnabled = false;
+            SetActionEnabled(false);
             return;
         }
 
-        var hasProgress = !string.IsNullOrWhiteSpace(vm.Item.LastPlayedFilePath);
-        var time = PlaybackTime.Format(vm.Item.LastPositionSeconds);
-
+        var seconds = _progress.GetResumeSeconds(vm.Item, resume);
+        var hasProgress = _progress.Find(vm.Item, resume) is not null || !string.IsNullOrWhiteSpace(vm.Item.LastPlayedFilePath);
         ProgressLabel.Text = hasProgress
-            ? $"Hol tartasz: {resume.DisplayName} · {time}"
+            ? $"Hol tartasz: {resume.DisplayName} · {PlaybackTime.Format(seconds)}"
             : $"Kezdés: {resume.DisplayName}";
+        ResumeHintLabel.Text = "VLC: pozíció automatikus, következő részek a lejátszási listában. Enter = folytatás, N = következő.";
 
-        ResumeHintLabel.Text = hasProgress && vm.Item.LastPositionSeconds > 0
-            ? $"A Folytatás innen indít: {time}. VLC-nél a pozíció automatikusan mentődik."
-            : "VLC-nél a lejátszó pozícióját automatikusan kiolvassuk és mentjük.";
-
-        ContinueButton.IsEnabled = true;
-        NextButton.IsEnabled = vm.Item.Kind == LibraryKind.Series && _currentVideos.Count > 1;
-        RestartButton.IsEnabled = true;
-        SavePositionButton.IsEnabled = hasProgress;
-        ContinueButton.Content = hasProgress ? "Folytatás" : "Indítás";
+        SetActionEnabled(true);
+        ContinueButton.Content = hasProgress && seconds > 0 ? "Folytatás" : "Indítás";
         NextButton.Visibility = vm.Item.Kind == LibraryKind.Series ? Visibility.Visible : Visibility.Collapsed;
+        SavePositionButton.IsEnabled = hasProgress;
+    }
+
+    private void SetActionEnabled(bool enabled)
+    {
+        ContinueButton.IsEnabled = enabled;
+        NextButton.IsEnabled = enabled;
+        RestartButton.IsEnabled = enabled;
+        SavePositionButton.IsEnabled = enabled;
     }
 
     private void ClearDetails()
     {
+        if (!_uiReady || DetailTitle is null)
+        {
+            return;
+        }
+
         DetailTitle.Text = "Nincs kijelölve";
         DetailSubtitle.Text = "Adj hozzá egy sorozat- vagy filmmappát a kezdéshez.";
         ProgressLabel.Text = string.Empty;
         ResumeHintLabel.Text = string.Empty;
         EpisodeList.ItemsSource = null;
         _currentVideos = [];
-        ContinueButton.IsEnabled = false;
-        NextButton.IsEnabled = false;
-        RestartButton.IsEnabled = false;
-        SavePositionButton.IsEnabled = false;
+        SetActionEnabled(false);
         ContinueButton.Content = "Folytatás";
         NextButton.Visibility = Visibility.Visible;
     }
 
     private void AddLibrary_Click(object sender, RoutedEventArgs e)
     {
-        var dialog = new OpenFolderDialog
-        {
-            Title = "Sorozat- vagy filmmappa kiválasztása"
-        };
-
+        var dialog = new OpenFolderDialog { Title = "Sorozat- vagy filmmappa kiválasztása" };
         if (dialog.ShowDialog() != true || string.IsNullOrWhiteSpace(dialog.FolderName))
         {
             return;
         }
 
         var folder = dialog.FolderName;
-        if (_settings.Libraries.Any(l =>
-                string.Equals(l.FolderPath, folder, StringComparison.OrdinalIgnoreCase)))
+        if (_settings.Libraries.Any(l => string.Equals(l.FolderPath, folder, StringComparison.OrdinalIgnoreCase)))
         {
             MessageBox.Show("Ez a mappa már szerepel a könyvtárban.", "Series Watcher",
                 MessageBoxButton.OK, MessageBoxImage.Information);
@@ -186,25 +464,17 @@ public partial class MainWindow : Window
 
         var kindChoice = MessageBox.Show(
             "Sorozatként adod hozzá?\n\nIgen = sorozat\nNem = film",
-            "Series Watcher",
-            MessageBoxButton.YesNoCancel,
-            MessageBoxImage.Question);
-
+            "Series Watcher", MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
         if (kindChoice is MessageBoxResult.Cancel or MessageBoxResult.None)
         {
             return;
         }
 
-        var kind = kindChoice == MessageBoxResult.Yes ? LibraryKind.Series : LibraryKind.Movie;
-
         var videos = _scanner.Scan(folder);
         if (videos.Count == 0)
         {
-            var proceed = MessageBox.Show(
-                "A mappában nem található videófájl. Mégis hozzáadod?",
-                "Series Watcher",
-                MessageBoxButton.YesNo,
-                MessageBoxImage.Question);
+            var proceed = MessageBox.Show("A mappában nem található videófájl. Mégis hozzáadod?",
+                "Series Watcher", MessageBoxButton.YesNo, MessageBoxImage.Question);
             if (proceed != MessageBoxResult.Yes)
             {
                 return;
@@ -214,72 +484,89 @@ public partial class MainWindow : Window
         var item = new LibraryItem
         {
             Title = new DirectoryInfo(folder).Name,
+            DisplayTitle = TitleCleaner.FromFolderName(folder),
             FolderPath = folder,
-            Kind = kind
+            Kind = kindChoice == MessageBoxResult.Yes ? LibraryKind.Series : LibraryKind.Movie
         };
 
         _settings.Libraries.Add(item);
         _storage.Save(_settings);
         ReloadLibraries(item.Id);
-        SetStatus($"{item.Title} hozzáadva.");
+        SetStatus($"{item.EffectiveTitle} hozzáadva.");
+    }
+
+    private void ContinueWatching_Click(object sender, RoutedEventArgs e)
+    {
+        if (_continueTarget is null)
+        {
+            return;
+        }
+
+        LibraryList.SelectedItem = _libraries.FirstOrDefault(vm => vm.Item.Id == _continueTarget.Item.Id)
+                                   ?? _continueTarget;
+        Continue_Click(sender, e);
     }
 
     private void Continue_Click(object sender, RoutedEventArgs e)
     {
-        if (LibraryList.SelectedItem is not LibraryItemViewModel vm)
+        if (GetSelectedItem() is not { } vm)
         {
             return;
         }
 
-        var target = _scanner.ResolveResumeTarget(vm.Item, _currentVideos);
+        var target = _progress.ResolveResumeVideo(vm.Item, _currentVideos.Count > 0 ? _currentVideos : _scanner.Scan(vm.Item.FolderPath));
         if (target is null)
         {
             return;
         }
 
-        _ = PlayAsync(vm.Item, target, vm.Item.LastPositionSeconds, promptPositionOnExit: true);
+        _currentVideos = _currentVideos.Count > 0 ? _currentVideos : _scanner.Scan(vm.Item.FolderPath);
+        _ = PlayAsync(vm.Item, target, _progress.GetResumeSeconds(vm.Item, target), promptPositionOnExit: true);
     }
 
     private void Next_Click(object sender, RoutedEventArgs e)
     {
-        if (LibraryList.SelectedItem is not LibraryItemViewModel vm)
+        if (GetSelectedItem() is not { } vm)
         {
             return;
         }
 
-        var target = _scanner.ResolveNextTarget(vm.Item, _currentVideos);
+        _currentVideos = _currentVideos.Count > 0 ? _currentVideos : _scanner.Scan(vm.Item.FolderPath);
+        var target = _scanner.ResolveNextTarget(vm.Item, _currentVideos, _progress);
         if (target is null)
         {
             return;
         }
 
-        _ = PlayAsync(vm.Item, target, startSeconds: 0, promptPositionOnExit: true);
+        _ = PlayAsync(vm.Item, target, 0, promptPositionOnExit: true);
     }
 
     private void Restart_Click(object sender, RoutedEventArgs e)
     {
-        if (LibraryList.SelectedItem is not LibraryItemViewModel vm)
+        if (GetSelectedItem() is not { } vm)
         {
             return;
         }
 
-        var target = _scanner.ResolveResumeTarget(vm.Item, _currentVideos);
+        _currentVideos = _currentVideos.Count > 0 ? _currentVideos : _scanner.Scan(vm.Item.FolderPath);
+        var target = _progress.ResolveResumeVideo(vm.Item, _currentVideos);
         if (target is null)
         {
             return;
         }
 
-        _ = PlayAsync(vm.Item, target, startSeconds: 0, promptPositionOnExit: true);
+        _ = PlayAsync(vm.Item, target, 0, promptPositionOnExit: true);
     }
 
     private void SavePosition_Click(object sender, RoutedEventArgs e)
     {
-        if (LibraryList.SelectedItem is not LibraryItemViewModel vm)
+        if (GetSelectedItem() is not { } vm)
         {
             return;
         }
 
-        var resume = _scanner.ResolveResumeTarget(vm.Item, _currentVideos);
+        _currentVideos = _currentVideos.Count > 0 ? _currentVideos : _scanner.Scan(vm.Item.FolderPath);
+        var resume = _progress.ResolveResumeVideo(vm.Item, _currentVideos);
         if (resume is null)
         {
             return;
@@ -288,28 +575,47 @@ public partial class MainWindow : Window
         PromptAndSavePosition(vm.Item, resume, allowAdvance: vm.Item.Kind == LibraryKind.Series);
     }
 
+    private void EpisodeList_MouseDoubleClick(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        if (GetSelectedItem() is not { } vm || EpisodeList.SelectedItem is not EpisodeRowViewModel row)
+        {
+            return;
+        }
+
+        _ = PlayAsync(vm.Item, row.Video, _progress.GetResumeSeconds(vm.Item, row.Video), promptPositionOnExit: true);
+    }
+
+    private LibraryItemViewModel? GetSelectedItem() => LibraryList.SelectedItem as LibraryItemViewModel;
+
     private async Task PlayAsync(LibraryItem item, VideoEntry video, int startSeconds, bool promptPositionOnExit)
     {
         IPlaybackTracker? tracker = null;
         try
         {
             Process? process;
-            MediaPlayerInfo? player = PlayerCombo.SelectedItem as MediaPlayerInfo;
-            if (player is not null)
+            var queue = _scanner.GetQueueFrom(_currentVideos.Count > 0 ? _currentVideos : _scanner.Scan(item.FolderPath), video)
+                .Skip(1)
+                .Select(v => v.FilePath)
+                .ToList();
+            var subtitle = SubtitleFinder.FindBesideVideo(video.FilePath);
+
+            if (PlayerCombo.SelectedItem is MediaPlayerInfo player)
             {
                 var kind = PlayerKindDetector.Detect(player.ExecutablePath);
                 if (startSeconds > 0 && !PlayerKindDetector.SupportsSeek(kind))
                 {
                     MessageBox.Show(
-                        "Ez a médialejátszó nem tud időbélyegtől indítani.\n\n" +
-                        "Válaszd a VLC-t (ajánlott), MPC-HC-t, PotPlayert vagy mpv-t, " +
-                        "különben mindig az elejétől kezdődik.",
-                        "Series Watcher",
-                        MessageBoxButton.OK,
-                        MessageBoxImage.Warning);
+                        "Ez a médialejátszó nem tud időbélyegtől indítani.\nVálaszd a VLC-t (ajánlott).",
+                        "Series Watcher", MessageBoxButton.OK, MessageBoxImage.Warning);
                 }
 
-                var launch = _launcher.Launch(player, video.FilePath, startSeconds, enablePositionTracking: true);
+                var launch = _launcher.Launch(
+                    player,
+                    video.FilePath,
+                    startSeconds,
+                    enablePositionTracking: true,
+                    subtitlePath: subtitle,
+                    queueAfter: kind is PlayerKind.Vlc or PlayerKind.Mpv ? queue : null);
                 process = launch.Process;
                 tracker = launch.Tracker;
             }
@@ -318,13 +624,11 @@ public partial class MainWindow : Window
                 process = _launcher.LaunchWithSystemDefault(video.FilePath);
             }
 
-            item.LastPlayedFilePath = video.FilePath;
-            item.LastPositionSeconds = Math.Max(0, startSeconds);
-            item.LastPlayedAt = DateTimeOffset.Now;
-            item.PlayCount++;
+            _progress.Upsert(item, video, startSeconds, durationSeconds: null);
             _storage.Save(_settings);
             ReloadLibraries(item.Id);
-            SetStatus($"Lejátszás: {video.DisplayName} @ {PlaybackTime.Format(startSeconds)}");
+            SetStatus($"Lejátszás: {video.DisplayName} @ {PlaybackTime.Format(startSeconds)}" +
+                      (subtitle is null ? string.Empty : " · felirat"));
 
             if (!promptPositionOnExit || process is null)
             {
@@ -335,28 +639,22 @@ public partial class MainWindow : Window
             Task? trackTask = null;
             if (tracker is not null)
             {
-                var progress = new Progress<int>(seconds =>
+                var uiProgress = new Progress<int>(seconds =>
                 {
                     if (IsLoaded)
                     {
                         SetStatus($"Lejátszás: {video.DisplayName} · {PlaybackTime.Format(seconds)} (VLC)");
                     }
                 });
-                trackTask = tracker.TrackUntilExitAsync(process, startSeconds, progress, cts.Token);
+                trackTask = tracker.TrackUntilExitAsync(process, startSeconds, uiProgress, cts.Token);
             }
 
             await process.WaitForExitAsync();
             cts.Cancel();
             if (trackTask is not null)
             {
-                try
-                {
-                    await trackTask;
-                }
-                catch (OperationCanceledException)
-                {
-                    // várható a lejátszó bezárásakor
-                }
+                try { await trackTask; }
+                catch (OperationCanceledException) { }
             }
 
             if (!IsLoaded)
@@ -365,7 +663,6 @@ public partial class MainWindow : Window
             }
 
             Activate();
-
             if (tracker?.HasReading == true)
             {
                 ApplyTrackedPosition(item, video, tracker);
@@ -387,86 +684,74 @@ public partial class MainWindow : Window
 
     private void ApplyTrackedPosition(LibraryItem item, VideoEntry video, IPlaybackTracker tracker)
     {
-        if (tracker.LooksFinished && item.Kind == LibraryKind.Series)
+        var previous = _progress.Find(item, video)?.PositionSeconds ?? startSafe(item);
+        var delta = Math.Max(0, tracker.LastKnownSeconds - previous);
+        _settings.TotalWatchedSeconds += delta;
+
+        var saved = _progress.Upsert(item, video, tracker.LastKnownSeconds, tracker.DurationSeconds,
+            forceWatched: tracker.LooksFinished ? true : null);
+
+        if (saved.Watched && item.Kind == LibraryKind.Series)
         {
-            var next = _scanner.ResolveNextTarget(item, _currentVideos);
+            var next = _scanner.ResolveNextTarget(item, _currentVideos, _progress);
             if (next is not null &&
                 !string.Equals(next.FilePath, video.FilePath, StringComparison.OrdinalIgnoreCase))
             {
                 item.LastPlayedFilePath = next.FilePath;
                 item.LastPositionSeconds = 0;
-                item.LastPlayedAt = DateTimeOffset.Now;
-                _storage.Save(_settings);
-                ReloadLibraries(item.Id);
-                SetStatus($"Rész kész (VLC). Következő: {Path.GetFileName(next.FilePath)}");
-                return;
             }
         }
 
-        item.LastPlayedFilePath = video.FilePath;
-        item.LastPositionSeconds = Math.Max(0, tracker.LastKnownSeconds);
-        item.LastPlayedAt = DateTimeOffset.Now;
         _storage.Save(_settings);
         ReloadLibraries(item.Id);
-        SetStatus($"Pozíció mentve VLC-ből: {PlaybackTime.Format(item.LastPositionSeconds)}");
+        SetStatus(saved.Watched
+            ? $"Rész kész (VLC). {TitleCleaner.ShortFileLabel(video.FilePath)}"
+            : $"Pozíció mentve VLC-ből: {PlaybackTime.Format(saved.PositionSeconds)}");
+
+        static int startSafe(LibraryItem i) => i.LastPositionSeconds;
     }
 
     private void PromptAndSavePosition(LibraryItem item, VideoEntry video, bool allowAdvance)
     {
-        var dialog = new PositionDialog(
-            video.DisplayName,
-            item.LastPositionSeconds,
-            showFinishedOption: allowAdvance)
-        {
-            Owner = this
-        };
-
+        var current = _progress.GetResumeSeconds(item, video);
+        var dialog = new PositionDialog(video.DisplayName, current, showFinishedOption: allowAdvance) { Owner = this };
         if (dialog.ShowDialog() != true)
         {
             return;
         }
 
+        var previous = current;
         if (dialog.MarkFinished)
         {
-            var next = _scanner.ResolveNextTarget(item, _currentVideos);
+            _progress.Upsert(item, video, dialog.PositionSeconds, null, forceWatched: true);
+            var next = _scanner.ResolveNextTarget(item, _currentVideos, _progress);
             if (next is not null &&
                 !string.Equals(next.FilePath, video.FilePath, StringComparison.OrdinalIgnoreCase))
             {
                 item.LastPlayedFilePath = next.FilePath;
                 item.LastPositionSeconds = 0;
             }
-            else
-            {
-                item.LastPlayedFilePath = video.FilePath;
-                item.LastPositionSeconds = 0;
-            }
         }
         else
         {
-            item.LastPlayedFilePath = video.FilePath;
-            item.LastPositionSeconds = dialog.PositionSeconds;
+            _progress.Upsert(item, video, dialog.PositionSeconds, null);
+            _settings.TotalWatchedSeconds += Math.Max(0, dialog.PositionSeconds - previous);
         }
 
-        item.LastPlayedAt = DateTimeOffset.Now;
         _storage.Save(_settings);
         ReloadLibraries(item.Id);
-        SetStatus($"Pozíció mentve: {BuildProgressLabel(item)}");
+        SetStatus($"Pozíció mentve: {BuildProgressLabel(item, video)}");
     }
 
     private void Remove_Click(object sender, RoutedEventArgs e)
     {
-        if (LibraryList.SelectedItem is not LibraryItemViewModel vm)
+        if (GetSelectedItem() is not { } vm)
         {
             return;
         }
 
-        var confirm = MessageBox.Show(
-            $"Eltávolítod a listából: {vm.Title}?",
-            "Series Watcher",
-            MessageBoxButton.YesNo,
-            MessageBoxImage.Question);
-
-        if (confirm != MessageBoxResult.Yes)
+        if (MessageBox.Show($"Eltávolítod a listából: {vm.Title}?", "Series Watcher",
+                MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
         {
             return;
         }
@@ -477,6 +762,12 @@ public partial class MainWindow : Window
         SetStatus($"{vm.Title} eltávolítva.");
     }
 
+    private void Stats_Click(object sender, RoutedEventArgs e)
+    {
+        var stats = _stats.Compute(_settings);
+        new StatsWindow(stats) { Owner = this }.ShowDialog();
+    }
+
     private void RefreshPlayers_Click(object sender, RoutedEventArgs e)
     {
         RefreshPlayers();
@@ -485,11 +776,7 @@ public partial class MainWindow : Window
 
     private void VlcDownloadLink_RequestNavigate(object sender, RequestNavigateEventArgs e)
     {
-        Process.Start(new ProcessStartInfo
-        {
-            FileName = e.Uri.AbsoluteUri,
-            UseShellExecute = true
-        });
+        Process.Start(new ProcessStartInfo { FileName = e.Uri.AbsoluteUri, UseShellExecute = true });
         e.Handled = true;
     }
 
@@ -507,6 +794,26 @@ public partial class MainWindow : Window
 
         _settings.PreferredPlayerPath = player.ExecutablePath;
         _storage.Save(_settings);
+    }
+
+    private void Window_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter)
+        {
+            Continue_Click(sender, e);
+            e.Handled = true;
+        }
+        else if (e.Key == Key.N)
+        {
+            Next_Click(sender, e);
+            e.Handled = true;
+        }
+        else if (e.Key == Key.S && Keyboard.Modifiers == ModifierKeys.None &&
+                 SearchBox is not { IsKeyboardFocusWithin: true })
+        {
+            Stats_Click(sender, e);
+            e.Handled = true;
+        }
     }
 
     private void SetStatus(string message) => StatusText.Text = message;

@@ -13,7 +13,13 @@ public sealed class LaunchResult
 
 public sealed class PlayerLauncher
 {
-    public LaunchResult Launch(MediaPlayerInfo player, string filePath, int startSeconds = 0, bool enablePositionTracking = true)
+    public LaunchResult Launch(
+        MediaPlayerInfo player,
+        string filePath,
+        int startSeconds = 0,
+        bool enablePositionTracking = true,
+        string? subtitlePath = null,
+        IReadOnlyList<string>? queueAfter = null)
     {
         if (!File.Exists(player.ExecutablePath))
         {
@@ -32,7 +38,13 @@ public sealed class PlayerLauncher
             tracker = new VlcHttpPlaybackTracker();
         }
 
-        var args = BuildArguments(player, filePath, startSeconds, tracker?.ExtraArguments);
+        var args = BuildArguments(
+            player,
+            filePath,
+            startSeconds,
+            tracker?.ExtraArguments,
+            subtitlePath,
+            queueAfter);
 
         var startInfo = new ProcessStartInfo
         {
@@ -69,9 +81,12 @@ public sealed class PlayerLauncher
         MediaPlayerInfo player,
         string filePath,
         int startSeconds = 0,
-        string? extraArguments = null)
+        string? extraArguments = null,
+        string? subtitlePath = null,
+        IReadOnlyList<string>? queueAfter = null)
     {
-        var quoted = $"\"{filePath}\"";
+        var quoted = Quote(filePath);
+        var kind = PlayerKindDetector.Detect(player.ExecutablePath);
         string core;
 
         if (!string.IsNullOrWhiteSpace(player.ArgumentsTemplate))
@@ -80,13 +95,9 @@ public sealed class PlayerLauncher
                 .Replace("{file}", quoted, StringComparison.OrdinalIgnoreCase)
                 .Replace("{start}", Math.Max(0, startSeconds).ToString(), StringComparison.OrdinalIgnoreCase);
         }
-        else if (startSeconds > 0)
-        {
-            core = BuildSeekArguments(player.ExecutablePath, quoted, startSeconds);
-        }
         else
         {
-            core = quoted;
+            core = BuildCoreArguments(kind, quoted, startSeconds, subtitlePath, queueAfter);
         }
 
         if (string.IsNullOrWhiteSpace(extraArguments))
@@ -97,16 +108,80 @@ public sealed class PlayerLauncher
         return $"{core} {extraArguments}";
     }
 
-    private static string BuildSeekArguments(string executablePath, string quotedFile, int startSeconds)
+    private static string BuildCoreArguments(
+        PlayerKind kind,
+        string quotedFile,
+        int startSeconds,
+        string? subtitlePath,
+        IReadOnlyList<string>? queueAfter)
     {
-        return PlayerKindDetector.Detect(executablePath) switch
+        var parts = new List<string>();
+
+        switch (kind)
         {
-            // VLC: a --start-time a fájl ELŐTT megbízhatóbb; HTTP seek külön is megy.
-            PlayerKind.Vlc => $"--start-time={startSeconds} {quotedFile}",
-            PlayerKind.Mpc => $"{quotedFile} /start {startSeconds * 1000L}",
-            PlayerKind.PotPlayer => $"{quotedFile} /seek={PlaybackTime.Format(startSeconds)}",
-            PlayerKind.Mpv => $"--start={startSeconds} {quotedFile}",
-            _ => quotedFile
-        };
+            case PlayerKind.Vlc:
+                if (startSeconds > 0)
+                {
+                    parts.Add($"--start-time={startSeconds}");
+                }
+
+                if (!string.IsNullOrWhiteSpace(subtitlePath))
+                {
+                    parts.Add($"--sub-file={Quote(subtitlePath)}");
+                }
+
+                parts.Add(quotedFile);
+                if (queueAfter is { Count: > 0 })
+                {
+                    parts.AddRange(queueAfter.Select(Quote));
+                }
+
+                break;
+
+            case PlayerKind.Mpv:
+                if (startSeconds > 0)
+                {
+                    parts.Add($"--start={startSeconds}");
+                }
+
+                if (!string.IsNullOrWhiteSpace(subtitlePath))
+                {
+                    parts.Add($"--sub-file={Quote(subtitlePath)}");
+                }
+
+                parts.Add(quotedFile);
+                if (queueAfter is { Count: > 0 })
+                {
+                    parts.AddRange(queueAfter.Select(Quote));
+                }
+
+                break;
+
+            case PlayerKind.Mpc:
+                parts.Add(quotedFile);
+                if (startSeconds > 0)
+                {
+                    parts.Add($"/start {startSeconds * 1000L}");
+                }
+
+                break;
+
+            case PlayerKind.PotPlayer:
+                parts.Add(quotedFile);
+                if (startSeconds > 0)
+                {
+                    parts.Add($"/seek={PlaybackTime.Format(startSeconds)}");
+                }
+
+                break;
+
+            default:
+                parts.Add(quotedFile);
+                break;
+        }
+
+        return string.Join(" ", parts);
     }
+
+    private static string Quote(string path) => $"\"{path}\"";
 }
