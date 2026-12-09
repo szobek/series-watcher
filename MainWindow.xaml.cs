@@ -798,18 +798,28 @@ public partial class MainWindow : Window
 
     private void Window_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
     {
+        var typingInTextBox = Keyboard.FocusedElement is System.Windows.Controls.TextBox;
+
+        // Enter always starts/continues playback (also from the search box).
         if (e.Key == Key.Enter)
         {
             Continue_Click(sender, e);
             e.Handled = true;
+            return;
         }
-        else if (e.Key == Key.N)
+
+        // Don't steal letter keys while typing in search.
+        if (typingInTextBox)
+        {
+            return;
+        }
+
+        if (e.Key == Key.N)
         {
             Next_Click(sender, e);
             e.Handled = true;
         }
-        else if (e.Key == Key.S && Keyboard.Modifiers == ModifierKeys.None &&
-                 SearchBox is not { IsKeyboardFocusWithin: true })
+        else if (e.Key == Key.S && Keyboard.Modifiers == ModifierKeys.None)
         {
             Stats_Click(sender, e);
             e.Handled = true;
