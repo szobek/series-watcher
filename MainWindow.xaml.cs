@@ -135,15 +135,11 @@ public partial class MainWindow : Window
         ContinueButton.Content = "Folytatás";
     }
 
-    private void AddSeries_Click(object sender, RoutedEventArgs e) => AddLibrary(LibraryKind.Series);
-
-    private void AddMovie_Click(object sender, RoutedEventArgs e) => AddLibrary(LibraryKind.Movie);
-
-    private void AddLibrary(LibraryKind kind)
+    private void AddLibrary_Click(object sender, RoutedEventArgs e)
     {
         var dialog = new OpenFolderDialog
         {
-            Title = kind == LibraryKind.Series ? "Sorozatmappa kiválasztása" : "Filmmappa kiválasztása"
+            Title = "Sorozat- vagy filmmappa kiválasztása"
         };
 
         if (dialog.ShowDialog() != true || string.IsNullOrWhiteSpace(dialog.FolderName))
@@ -159,6 +155,19 @@ public partial class MainWindow : Window
                 MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
+
+        var kindChoice = MessageBox.Show(
+            "Sorozatként adod hozzá?\n\nIgen = sorozat\nNem = film",
+            "Series Watcher",
+            MessageBoxButton.YesNoCancel,
+            MessageBoxImage.Question);
+
+        if (kindChoice is MessageBoxResult.Cancel or MessageBoxResult.None)
+        {
+            return;
+        }
+
+        var kind = kindChoice == MessageBoxResult.Yes ? LibraryKind.Series : LibraryKind.Movie;
 
         var videos = _scanner.Scan(folder);
         if (videos.Count == 0)

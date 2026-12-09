@@ -13,6 +13,7 @@ publish/
 artifacts/
 *.nupkg
 *.snupkg
+*.zip
 
 ## OS
 Thumbs.db
