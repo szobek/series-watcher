@@ -52,6 +52,20 @@ public class LibraryScannerTests : IDisposable
     }
 
     [Fact]
+    public void ResolveNextTarget_returns_null_when_no_later_unwatched()
+    {
+        var videos = CreateSeriesVideos();
+        var item = new LibraryItem { Title = "Show", FolderPath = _fx.Root, Kind = LibraryKind.Series };
+        foreach (var video in videos)
+        {
+            _progress.Upsert(item, video, 100, 100, forceWatched: true);
+        }
+
+        item.LastPlayedFilePath = videos[^1].FilePath;
+        _scanner.ResolveNextTarget(item, videos, _progress).Should().BeNull();
+    }
+
+    [Fact]
     public void GetQueueFrom_returns_following_files()
     {
         var videos = CreateSeriesVideos();

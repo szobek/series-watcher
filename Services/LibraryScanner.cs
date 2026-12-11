@@ -56,7 +56,8 @@ public sealed class LibraryScanner
             }
         }
 
-        return videos[(index + 1) % videos.Count];
+        // No unwatched episode after the current one — don't wrap to an earlier watched file.
+        return null;
     }
 
     public IReadOnlyList<VideoEntry> GetQueueFrom(IReadOnlyList<VideoEntry> videos, VideoEntry start, int max = 8)

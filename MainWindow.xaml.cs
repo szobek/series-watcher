@@ -5,6 +5,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Navigation;
+using System.Windows.Threading;
 using Microsoft.Win32;
 using SeriesWatcher.Models;
 using SeriesWatcher.Services;
@@ -34,6 +35,8 @@ public partial class MainWindow : Window
     private bool _uiReady;
     private bool _themeComboReady;
     private bool _languageComboReady;
+    private int _playbackGate;
+    private DispatcherTimer? _filterDebounce;
 
     public MainWindow()
     {
@@ -108,7 +111,7 @@ public partial class MainWindow : Window
             _tray = new Forms.NotifyIcon
             {
                 Visible = true,
-                Text = "Series Watcher",
+                Text = _loc.T("msg.app_title"),
                 Icon = Drawing.SystemIcons.Application
             };
             _tray.DoubleClick += (_, _) => Dispatcher.BeginInvoke(RestoreFromTray);
@@ -217,6 +220,7 @@ public partial class MainWindow : Window
                      ?? (LibraryList.SelectedItem as LibraryItemViewModel)?.Item.Id
                      ?? _continueTarget?.Item.Id;
 
+        _filterDebounce?.Stop();
         ApplyLibraryFilter(keepId);
         UpdateContinueWatching();
     }
@@ -383,7 +387,19 @@ public partial class MainWindow : Window
             return;
         }
 
+        // Debounce search typing; apply filter changes promptly via same timer.
+        _filterDebounce ??= new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(280) };
+        _filterDebounce.Stop();
+        _filterDebounce.Tick -= FilterDebounce_Tick;
+        _filterDebounce.Tick += FilterDebounce_Tick;
+        _filterDebounce.Start();
+    }
+
+    private void FilterDebounce_Tick(object? sender, EventArgs e)
+    {
+        _filterDebounce?.Stop();
         ApplyLibraryFilter();
+        UpdateContinueWatching();
     }
 
     private void LibraryList_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -640,6 +656,12 @@ public partial class MainWindow : Window
 
     private async Task PlayAsync(LibraryItem item, VideoEntry video, int startSeconds, bool promptPositionOnExit)
     {
+        if (Interlocked.CompareExchange(ref _playbackGate, 1, 0) != 0)
+        {
+            SetStatus(_loc.T("status.playback_busy"));
+            return;
+        }
+
         IPlaybackTracker? tracker = null;
         try
         {
@@ -675,13 +697,28 @@ public partial class MainWindow : Window
                 process = _launcher.LaunchWithSystemDefault(video.FilePath);
             }
 
-            _progress.Upsert(item, video, startSeconds, durationSeconds: null);
+            if (process is null)
+            {
+                SetStatus(_loc.T("status.play_failed"));
+                return;
+            }
+
+            // Don't wipe resume until the player is actually running.
+            if (startSeconds <= 0)
+            {
+                _progress.Upsert(item, video, 0, durationSeconds: null);
+            }
+            else
+            {
+                _progress.MarkPlaying(item, video);
+            }
+
             _storage.Save(_settings);
             ReloadLibraries(item.Id);
             SetStatus(_loc.Format("status.playing", video.DisplayName, PlaybackTime.Format(startSeconds)) +
                       (subtitle is null ? string.Empty : _loc.T("status.playing_sub")));
 
-            if (!promptPositionOnExit || process is null)
+            if (!promptPositionOnExit)
             {
                 return;
             }
@@ -730,12 +767,17 @@ public partial class MainWindow : Window
         finally
         {
             (tracker as IDisposable)?.Dispose();
+            Interlocked.Exchange(ref _playbackGate, 0);
         }
     }
 
-    private void ApplyTrackedPosition(LibraryItem item, VideoEntry video, IPlaybackTracker tracker)
+    private void ApplyTrackedPosition(LibraryItem item, VideoEntry startedVideo, IPlaybackTracker tracker)
     {
-        var previous = _progress.Find(item, video)?.PositionSeconds ?? startSafe(item);
+        var video = ResolveTrackedVideo(item, startedVideo, tracker.CurrentMediaPath) ?? startedVideo;
+        var previous = _progress.Find(item, video)?.PositionSeconds
+                       ?? (string.Equals(item.LastPlayedFilePath, video.FilePath, StringComparison.OrdinalIgnoreCase)
+                           ? item.LastPositionSeconds
+                           : 0);
         var delta = Math.Max(0, tracker.LastKnownSeconds - previous);
         _settings.TotalWatchedSeconds += delta;
 
@@ -758,8 +800,24 @@ public partial class MainWindow : Window
         SetStatus(saved.Watched
             ? _loc.Format("status.episode_done_vlc", TitleCleaner.ShortFileLabel(video.FilePath))
             : _loc.Format("status.progress_saved_vlc", PlaybackTime.Format(saved.PositionSeconds)));
+    }
 
-        static int startSafe(LibraryItem i) => i.LastPositionSeconds;
+    private VideoEntry? ResolveTrackedVideo(LibraryItem item, VideoEntry fallback, string? mediaPath)
+    {
+        if (string.IsNullOrWhiteSpace(mediaPath))
+        {
+            return fallback;
+        }
+
+        var videos = _currentVideos.Count > 0 ? _currentVideos : _scanner.Scan(item.FolderPath);
+        var decoded = Uri.UnescapeDataString(mediaPath.Replace('/', '\\'));
+        var byPath = videos.FirstOrDefault(v =>
+            string.Equals(v.FilePath, decoded, StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(v.FilePath, mediaPath, StringComparison.OrdinalIgnoreCase) ||
+            v.FilePath.EndsWith(decoded, StringComparison.OrdinalIgnoreCase) ||
+            Path.GetFileName(v.FilePath).Equals(Path.GetFileName(decoded), StringComparison.OrdinalIgnoreCase) ||
+            Path.GetFileName(v.FilePath).Equals(Path.GetFileName(mediaPath), StringComparison.OrdinalIgnoreCase));
+        return byPath ?? fallback;
     }
 
     private void PromptAndSavePosition(LibraryItem item, VideoEntry video, bool allowAdvance)
@@ -774,6 +832,7 @@ public partial class MainWindow : Window
         var previous = current;
         if (dialog.MarkFinished)
         {
+            _settings.TotalWatchedSeconds += Math.Max(0, dialog.PositionSeconds - previous);
             _progress.Upsert(item, video, dialog.PositionSeconds, null, forceWatched: true);
             var next = _scanner.ResolveNextTarget(item, _currentVideos, _progress);
             if (next is not null &&
@@ -886,9 +945,13 @@ public partial class MainWindow : Window
         if (refreshUi)
         {
             ApplyUiLanguage();
-            if (_tray?.ContextMenuStrip is { } menu)
+            if (_tray is not null)
             {
-                RebuildTrayMenu(menu);
+                _tray.Text = _loc.T("msg.app_title");
+                if (_tray.ContextMenuStrip is { } menu)
+                {
+                    RebuildTrayMenu(menu);
+                }
             }
 
             var selectedId = GetSelectedItem()?.Item.Id;

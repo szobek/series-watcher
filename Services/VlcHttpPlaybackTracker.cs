@@ -39,6 +39,7 @@ public sealed partial class VlcHttpPlaybackTracker : IPlaybackTracker, IDisposab
     public bool HasReading { get; private set; }
     public int LastKnownSeconds { get; private set; }
     public int? DurationSeconds { get; private set; }
+    public string? CurrentMediaPath { get; private set; }
 
     public bool LooksFinished =>
         DurationSeconds is > 30 &&
@@ -101,10 +102,15 @@ public sealed partial class VlcHttpPlaybackTracker : IPlaybackTracker, IDisposab
                     $"http://127.0.0.1:{_port}/requests/status.xml",
                     cancellationToken);
 
-                if (TryReadStatus(xml, out var time, out var length))
+                if (TryReadStatus(xml, out var time, out var length, out var media))
                 {
                     LastKnownSeconds = time;
                     DurationSeconds = length;
+                    if (!string.IsNullOrWhiteSpace(media))
+                    {
+                        CurrentMediaPath = media;
+                    }
+
                     HasReading = true;
                     progress?.Report(time);
                 }
@@ -133,10 +139,15 @@ public sealed partial class VlcHttpPlaybackTracker : IPlaybackTracker, IDisposab
             var xml = await _httpClient.GetStringAsync(
                 $"http://127.0.0.1:{_port}/requests/status.xml",
                 cancellationToken);
-            if (TryReadStatus(xml, out var time, out var length))
+            if (TryReadStatus(xml, out var time, out var length, out var media))
             {
                 LastKnownSeconds = time;
                 DurationSeconds = length;
+                if (!string.IsNullOrWhiteSpace(media))
+                {
+                    CurrentMediaPath = media;
+                }
+
                 HasReading = true;
                 progress?.Report(time);
             }
@@ -149,10 +160,14 @@ public sealed partial class VlcHttpPlaybackTracker : IPlaybackTracker, IDisposab
 
     public void Dispose() => _httpClient.Dispose();
 
-    public static bool TryReadStatus(string xml, out int timeSeconds, out int? lengthSeconds)
+    public static bool TryReadStatus(string xml, out int timeSeconds, out int? lengthSeconds) =>
+        TryReadStatus(xml, out timeSeconds, out lengthSeconds, out _);
+
+    public static bool TryReadStatus(string xml, out int timeSeconds, out int? lengthSeconds, out string? mediaPath)
     {
         timeSeconds = 0;
         lengthSeconds = null;
+        mediaPath = null;
 
         try
         {
@@ -179,12 +194,36 @@ public sealed partial class VlcHttpPlaybackTracker : IPlaybackTracker, IDisposab
                 lengthSeconds = length;
             }
 
+            mediaPath = ExtractMediaPath(root);
             return true;
         }
         catch
         {
             return false;
         }
+    }
+
+    private static string? ExtractMediaPath(XElement root)
+    {
+        var uri = root.Element("currentplid") is not null
+            ? root.Descendants("info")
+                .FirstOrDefault(e => string.Equals((string?)e.Attribute("name"), "filename", StringComparison.OrdinalIgnoreCase))
+                ?.Value
+            : null;
+
+        uri ??= root.Descendants("info")
+            .FirstOrDefault(e => string.Equals((string?)e.Attribute("name"), "filename", StringComparison.OrdinalIgnoreCase))
+            ?.Value;
+
+        if (string.IsNullOrWhiteSpace(uri))
+        {
+            // Some VLC builds expose the path on meta category only; also try decoded URI-like text in xml via category.
+            uri = root.Descendants("info")
+                .FirstOrDefault(e => string.Equals((string?)e.Attribute("name"), "title", StringComparison.OrdinalIgnoreCase))
+                ?.Value;
+        }
+
+        return string.IsNullOrWhiteSpace(uri) ? null : uri.Trim();
     }
 
     private async Task WaitUntilReadyAsync(Process process, CancellationToken cancellationToken)

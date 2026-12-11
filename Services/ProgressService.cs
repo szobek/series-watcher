@@ -225,12 +225,31 @@ public sealed class ProgressService
     public int GetResumeSeconds(LibraryItem item, VideoEntry video)
     {
         var progress = Find(item, video);
-        if (progress is null || progress.Watched)
+        if (progress is { Watched: true })
         {
             return 0;
         }
 
-        return Math.Max(0, progress.PositionSeconds);
+        if (progress is not null)
+        {
+            return Math.Max(0, progress.PositionSeconds);
+        }
+
+        // Legacy fallback: library-level last position when path matches.
+        if (!string.IsNullOrWhiteSpace(item.LastPlayedFilePath) &&
+            string.Equals(item.LastPlayedFilePath, video.FilePath, StringComparison.OrdinalIgnoreCase))
+        {
+            return Math.Max(0, item.LastPositionSeconds);
+        }
+
+        return 0;
+    }
+
+    /// <summary>Marks a title as currently playing without wiping resume position or bumping play counts.</summary>
+    public void MarkPlaying(LibraryItem item, VideoEntry video)
+    {
+        item.LastPlayedFilePath = video.FilePath;
+        item.LastPlayedAt = DateTimeOffset.Now;
     }
 }
 

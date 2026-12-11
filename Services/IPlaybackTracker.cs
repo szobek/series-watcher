@@ -8,6 +8,8 @@ public interface IPlaybackTracker
     int LastKnownSeconds { get; }
     int? DurationSeconds { get; }
     bool LooksFinished { get; }
+    /// <summary>Current media path/URI/filename reported by the player, if known.</summary>
+    string? CurrentMediaPath { get; }
 
     string ExtraArguments { get; }
 

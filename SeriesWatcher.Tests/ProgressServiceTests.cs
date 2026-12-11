@@ -54,6 +54,23 @@ public class ProgressServiceTests : IDisposable
         _progress.GetStatus(item, videos).Should().Be(LibraryStatus.InProgress);
     }
 
+    [Fact]
+    public void GetResumeSeconds_falls_back_to_legacy_last_position()
+    {
+        var videos = CreateVideos();
+        var item = new LibraryItem
+        {
+            Title = "Show",
+            FolderPath = _fx.Root,
+            Kind = LibraryKind.Series,
+            LastPlayedFilePath = videos[0].FilePath,
+            LastPositionSeconds = 321
+        };
+
+        _progress.GetResumeSeconds(item, videos[0]).Should().Be(321);
+        _progress.GetResumeSeconds(item, videos[1]).Should().Be(0);
+    }
+
     private IReadOnlyList<VideoEntry> CreateVideos()
     {
         var series = _fx.CreateFolder("Show");

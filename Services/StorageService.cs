@@ -48,6 +48,21 @@ public sealed class StorageService
         }
         catch
         {
+            // Prefer backup over wiping the library after a corrupt write.
+            var backup = _settingsPath + ".bak";
+            if (File.Exists(backup))
+            {
+                try
+                {
+                    var json = File.ReadAllText(backup);
+                    return JsonSerializer.Deserialize<AppSettings>(json, JsonOptions) ?? new AppSettings();
+                }
+                catch
+                {
+                    // fall through
+                }
+            }
+
             return new AppSettings();
         }
     }
@@ -55,6 +70,21 @@ public sealed class StorageService
     public void Save(AppSettings settings)
     {
         var json = JsonSerializer.Serialize(settings, JsonOptions);
-        File.WriteAllText(_settingsPath, json);
+        var folder = Path.GetDirectoryName(_settingsPath) ?? ".";
+        Directory.CreateDirectory(folder);
+
+        var tempPath = _settingsPath + ".tmp";
+        var backupPath = _settingsPath + ".bak";
+
+        File.WriteAllText(tempPath, json);
+
+        if (File.Exists(_settingsPath))
+        {
+            File.Copy(_settingsPath, backupPath, overwrite: true);
+        }
+
+        File.Move(tempPath, _settingsPath, overwrite: true);
+        // Keep a last-good copy even after the first save.
+        File.Copy(_settingsPath, backupPath, overwrite: true);
     }
 }

@@ -14,7 +14,7 @@ public sealed class EpisodeRowViewModel
         PositionLabel = progress is null || (progress.PositionSeconds <= 0 && !progress.Watched)
             ? string.Empty
             : progress.Watched
-                ? "kész"
+                ? LocalizationService.Current.T("progress.done")
                 : PlaybackTime.Format(progress.PositionSeconds);
     }
 

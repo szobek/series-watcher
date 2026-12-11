@@ -23,12 +23,16 @@ public sealed class PlayerLauncher
     {
         if (!File.Exists(player.ExecutablePath))
         {
-            throw new FileNotFoundException("A kiválasztott médialejátszó nem található.", player.ExecutablePath);
+            throw new FileNotFoundException(
+                LocalizationService.Current.T("error.player_missing"),
+                player.ExecutablePath);
         }
 
         if (!File.Exists(filePath))
         {
-            throw new FileNotFoundException("A videófájl nem található.", filePath);
+            throw new FileNotFoundException(
+                LocalizationService.Current.T("error.video_missing"),
+                filePath);
         }
 
         var kind = PlayerKindDetector.Detect(player.ExecutablePath);
@@ -67,7 +71,9 @@ public sealed class PlayerLauncher
     {
         if (!File.Exists(filePath))
         {
-            throw new FileNotFoundException("A videófájl nem található.", filePath);
+            throw new FileNotFoundException(
+                LocalizationService.Current.T("error.video_missing"),
+                filePath);
         }
 
         return Process.Start(new ProcessStartInfo

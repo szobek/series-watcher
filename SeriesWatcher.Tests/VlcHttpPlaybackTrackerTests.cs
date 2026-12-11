@@ -28,4 +28,27 @@ public class VlcHttpPlaybackTrackerTests
     {
         VlcHttpPlaybackTracker.TryReadStatus("not-xml", out _, out _).Should().BeFalse();
     }
+
+    [Fact]
+    public void TryReadStatus_parses_filename_from_meta()
+    {
+        const string xml =
+            """
+            <?xml version="1.0" encoding="utf-8" standalone="yes" ?>
+            <root>
+              <time>120</time>
+              <length>900</length>
+              <information>
+                <category name="meta">
+                  <info name="filename">Show.S01E02.mkv</info>
+                </category>
+              </information>
+            </root>
+            """;
+
+        VlcHttpPlaybackTracker.TryReadStatus(xml, out var time, out var length, out var media).Should().BeTrue();
+        time.Should().Be(120);
+        length.Should().Be(900);
+        media.Should().Be("Show.S01E02.mkv");
+    }
 }

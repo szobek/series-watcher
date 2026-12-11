@@ -97,4 +97,18 @@ public class StorageServiceTests : IDisposable
         File.Exists(path).Should().BeTrue();
         storage.Load().PreferredPlayerPath.Should().Be("x");
     }
+
+    [Fact]
+    public void Load_falls_back_to_backup_when_primary_corrupt()
+    {
+        var path = Path.Combine(_fx.Root, "settings.json");
+        var storage = new StorageService(path);
+        storage.Save(new AppSettings { PreferredPlayerPath = "good-player", ThemeId = "amber" });
+
+        File.WriteAllText(path, "{ broken");
+
+        var loaded = storage.Load();
+        loaded.PreferredPlayerPath.Should().Be("good-player");
+        loaded.ThemeId.Should().Be("amber");
+    }
 }
