@@ -25,7 +25,9 @@ public sealed class WatchStatistics
         }
 
         var hours = seconds / 3600.0;
-        var formatted = hours >= 10 ? $"{hours:0}" : $"{hours:0.#}";
+        var formatted = hours >= 10
+            ? hours.ToString("0", System.Globalization.CultureInfo.InvariantCulture)
+            : hours.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
         return loc.Format("stats.hours", formatted);
     }
 }

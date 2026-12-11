@@ -1,126 +1,127 @@
 # Series Watcher
 
-Windows asztali alkalmazás, amivel a **sorozat-** és **filmnézés** ott folytatható, ahol abbahagytad — helyi mappákból, a telepített médialejátszóval.
+A small Windows desktop app that lets you **resume series and movies** where you left off — from local folders, with your installed media player.
 
 [![Release](https://img.shields.io/github/v/release/szobek/series-watcher)](https://github.com/szobek/series-watcher/releases/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-**Aktuális verzió:** [v0.5.1](https://github.com/szobek/series-watcher/releases/tag/v0.5.1)
+**Current version:** [v0.5.1](https://github.com/szobek/series-watcher/releases/tag/v0.5.1)
 
-![Series Watcher főablak](docs/screenshots/main.png)
+![Series Watcher main window](docs/screenshots/main.png)
 
-## Miért?
+## Why?
 
-Ha a sorozatok és filmek a gépeden vannak (letöltött mappák), gyakran elveszik, hogy *hol tartottál*: melyik rész, hányadik perc. A Series Watcher:
+When series and movies live on your PC (downloaded folders), it’s easy to lose track of *where you were*: which episode, which minute. Series Watcher:
 
-1. Beolvassa a mappáidat
-2. Megjegyzi az epizódot **és** az időbélyeget
-3. Egy kattintással folytatja a választott lejátszóban (ajánlott: VLC)
+1. Scans your folders
+2. Remembers the episode **and** the timestamp
+3. Continues with one click in your chosen player (recommended: VLC)
 
-## Telepítés
+## Install
 
-1. Töltsd le a legújabb `SeriesWatcher-v*-win-x64.zip` fájlt a [Releases](https://github.com/szobek/series-watcher/releases) oldalról
-2. Csomagold ki egy tetszőleges mappába
-3. Indítsd a `SeriesWatcher.exe`-t
+1. Download the latest `SeriesWatcher-v*-win-x64.zip` from [Releases](https://github.com/szobek/series-watcher/releases)
+2. Extract it anywhere
+3. Run `SeriesWatcher.exe`
 
-Önálló (self-contained) build — **nem kell** külön .NET runtime.
+Self-contained build — **no** separate .NET runtime required.
 
-### Ajánlott lejátszó
+### Recommended player
 
-A teljes élményhez telepítsd a [VLC media player](https://www.videolan.org/vlc/)-t (ingyenes). VLC-vel működik:
+For the full experience, install [VLC media player](https://www.videolan.org/vlc/) (free). With VLC you get:
 
-- folytatás mentett időponttól (seek)
-- pozíció automatikus kiolvasása lejátszás közben
-- következő részek a lejátszási listában
-- mellékelt felirat átadása
+- resume from the saved position (seek)
+- automatic position tracking while playing
+- next episodes queued in the playlist
+- sidecar subtitle hand-off
 
-Az alkalmazásban van közvetlen **VLC letöltése** link is.
+The app also has a direct **Download VLC** link.
 
-## Gyors kezdés
+## Quick start
 
-1. **Mappa hozzáadása** — válaszd ki a sorozat vagy film gyökérmappáját  
-2. Válaszd ki a **médialejátszót** (VLC ajánlott)  
-3. Kattints a **Folytatás most** / **Folytatás** gombra  
-4. Ha abbahagyod, a progress mentődik (VLC-nél automatikusan)
+1. **Add folder** — pick the root folder of a series or movie  
+2. Choose a **media player** (VLC recommended)  
+3. Click **Continue now** / **Play**  
+4. When you stop, progress is saved (automatically with VLC)
 
-## Funkciók (v0.5)
+## Features (v0.5)
 
 ### Continue watching
 
-A főképernyő tetején egy kiemelt kártya mutatja, hol tartottál utoljára: cím, epizód, időbélyeg. Egy gombbal azonnal folytatható.
+A highlighted card at the top of the main window shows where you left off: title, episode, timestamp. One button continues immediately.
 
-### Könyvtár, keresés, szűrés
+### Library, search, filters
 
-- Több mappa is hozzáadható (sorozat vagy film)
-- Kereső a címek között
-- Szűrő: **Összes** / **Új** / **Folyamatban** / **Megnézve**
-- Státusz címkék és progress sáv minden tételnél
-- Tiszta megjelenített címek (torrent / scene tagek levágása), **átnevezés** (F2 / jobb klikk)
+- Add multiple folders (series or movies)
+- Search by title
+- Filter: **All** / **New** / **In progress** / **Watched**
+- Status labels and a progress bar on every item
+- Clean display titles (torrent / scene tags stripped), **rename** (F2 / right-click)
 
-### Progress és folytatás
+### Progress and resume
 
-- Epizódonkénti progress: rész + idő (pl. `S01E04 · 7:38`)
-- **Folytatás** a mentett időponttól
-- **Következő rész** / **Újrakezdés az elejétől**
-- Manuális **Pozíció mentése…** dialógus
-- **Fingerprint**: átnevezés után is megmarad a progress (nem csak fájlnévre támaszkodik)
+- Per-episode progress: part + time (e.g. `S01E04 · 7:38`)
+- **Continue** from the saved position
+- **Next episode** / **Restart from beginning**
+- Manual **Save position…** dialog
+- **Fingerprint**: progress survives renames (not tied only to the filename)
 
-### VLC integráció
+### VLC integration
 
-- HTTP interfészen keresztül pozícióolvasás és seek
-- Következő epizódok automatikusan a playlistben
-- Mellékelt `.srt` / `.ass` felirat átadása, ha megtalálható
-- VLC hiányában más telepített lejátszó is választható (korlátozottabb resume)
+- Position read and seek over the HTTP interface
+- Next episodes queued automatically in the playlist
+- Sidecar `.srt` / `.ass` subtitles passed through when found
+- Without VLC, other installed players can still be used (more limited resume)
 
-### Statisztika
+### Statistics
 
-![Nézési statisztika](docs/screenshots/stats.png)
+![Watching statistics](docs/screenshots/stats.png)
 
-Opcionális ablak a könyvtár állapotáról:
+Optional window for library status:
 
-- összes rögzített nézési idő
-- sorozat / film darabszám
-- kész / folyamatban státuszok
-- megnézett epizódok száma
+- total recorded watch time
+- series / movie counts
+- finished / in-progress status
+- watched episode count
 
-### Nyelv és témák
+### Language and themes
 
-- Nyelv: **English** (alapértelmezett) / **Magyar** — a fejlécben váltható, mentődik
-- Téma: **Midnight**, **Forest**, **Amber**, **Daylight**
+- Language: **English** (default) / **Magyar** — switchable in the header, saved
+- Themes: **Midnight**, **Forest**, **Amber**, **Daylight**
 
-### Kényelem
+### Convenience
 
-| Billentyű | Művelet        |
-|-----------|----------------|
-| `Enter`   | Folytatás      |
-| `N`       | Következő rész |
-| `S`       | Statisztika    |
+| Key     | Action        |
+|---------|---------------|
+| `Enter` | Continue      |
+| `N`     | Next episode  |
+| `S`     | Statistics    |
+| `F2`    | Rename        |
 
-- **Tálcaikon**: minimalizáláskor a tálcára kerül (az X bezárja az appot)
-- Sötét, átlátható UI
-- Beállítások: `%LocalAppData%\SeriesWatcher\settings.json`
-- Hibák naplója: `%LocalAppData%\SeriesWatcher\crash.log`
+- **Tray icon**: minimizing sends the app to the tray (X still closes the app)
+- Dark, readable UI
+- Settings: `%LocalAppData%\SeriesWatcher\settings.json`
+- Crash log: `%LocalAppData%\SeriesWatcher\crash.log`
 
-## Képernyőképek
+## Screenshots
 
-| Főablak | Statisztika |
-|---------|-------------|
-| ![Főablak](docs/screenshots/main.png) | ![Statisztika](docs/screenshots/stats.png) |
+| Main window | Statistics |
+|-------------|------------|
+| ![Main window](docs/screenshots/main.png) | ![Statistics](docs/screenshots/stats.png) |
 
-## Adatok és adatvédelem
+## Data and privacy
 
-- Minden adat **helyben** marad a gépeden
-- Nincs fiók, nincs felhő, nincs külső metadata API (TMDB stb.)
-- A könyvtár útvonalai és a progress a `settings.json`-ban tárolódik
+- Everything stays **local** on your machine
+- No account, no cloud, no external metadata API (TMDB, etc.)
+- Library paths and progress are stored in `settings.json`
 
-## Fejlesztés
+## Development
 
-### Követelmények
+### Requirements
 
 - Windows 10/11
 - [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0)
 
-### Parancsok
+### Commands
 
 ```powershell
 dotnet restore
@@ -129,70 +130,70 @@ dotnet run --project SeriesWatcher.csproj
 dotnet test SeriesWatcher.sln
 ```
 
-### Publikálás (single-file)
+### Publish (single-file)
 
 ```powershell
 dotnet publish SeriesWatcher.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o publish
 ```
 
-### Projektstruktúra (röviden)
+### Project layout (short)
 
 ```
 SeriesWatcher/
-├── MainWindow.xaml(.cs)     # fő UI
-├── StatsWindow.xaml(.cs)    # statisztika
+├── MainWindow.xaml(.cs)     # main UI
+├── StatsWindow.xaml(.cs)    # statistics
 ├── Models/                  # LibraryItem, progress, settings
-├── Services/                # scanner, VLC, progress, felirat, fingerprint
-├── ViewModels/              # listák, progress sávok
-└── SeriesWatcher.Tests/     # xUnit tesztek
+├── Services/                # scanner, VLC, progress, subtitles, fingerprint
+├── ViewModels/              # lists, progress bars
+└── SeriesWatcher.Tests/     # xUnit tests
 ```
 
-## Verziótörténet
+## Changelog
 
 ### [v0.5.1](https://github.com/szobek/series-watcher/releases/tag/v0.5.1)
 
-- Playback race / restart progress / VLC playlist mentés javítások
-- Atomi settings mentés + backup, kereső debounce, lokalizációs apróságok
+- Playback race / restart progress / VLC playlist save fixes
+- Atomic settings save + backup, search debounce, localization polish
 
 ### [v0.5.0](https://github.com/szobek/series-watcher/releases/tag/v0.5.0)
 
-- Nyelvválasztó: **English** (alapértelmezett) / **Magyar**
-- Teljes UI lokalizáció (menük, dialógusok, státuszok)
+- Language picker: **English** (default) / **Magyar**
+- Full UI localization (menus, dialogs, status)
 
 ### [v0.4.2](https://github.com/szobek/series-watcher/releases/tag/v0.4.2)
 
-- Címek átnevezése (gomb + F2)
-- Jobb klikkes menü a könyvtárlistán
+- Rename titles (button + F2)
+- Right-click context menu on the library list
 
 ### [v0.4.1](https://github.com/szobek/series-watcher/releases/tag/v0.4.1)
 
-- Daylight / primary gomb kontraszt javítva
-- Magasabb főablak és dialógusok (`SizeToContent`)
+- Daylight / primary button contrast fixed
+- Taller main window and dialogs (`SizeToContent`)
 
 ### [v0.4.0](https://github.com/szobek/series-watcher/releases/tag/v0.4.0)
 
-- Választható UI témák: Midnight, Forest, Amber, Daylight (mentődik)
-- DynamicResource brushok, Continu watching panel a témához igazodik
+- Selectable UI themes: Midnight, Forest, Amber, Daylight (persisted)
+- DynamicResource brushes; Continue watching panel follows the theme
 
 ### [v0.3.1](https://github.com/szobek/series-watcher/releases/tag/v0.3.1)
 
-- Keresőben a betűbillentyűk (`N`, `S`) nem indítanak többé gyorsműveletet; az `Enter` továbbra is folytat
+- Letter keys in the search box (`N`, `S`) no longer trigger hotkeys; `Enter` still continues
 
 ### [v0.3.0](https://github.com/szobek/series-watcher/releases/tag/v0.3.0)
 
-- Continue watching, kereső, szűrő, progress sávok
-- VLC playlist / queue, fingerprint, felirat, tiszta címek
-- Statisztika, tray, gyorsbillentyűk
-- Indítási crash javítva (`ProgressBar` OneWay kötés)
+- Continue watching, search, filters, progress bars
+- VLC playlist / queue, fingerprint, subtitles, clean titles
+- Statistics, tray, hotkeys
+- Startup crash fix (`ProgressBar` OneWay binding)
 
 ### [v0.2.0](https://github.com/szobek/series-watcher/releases/tag/v0.2.0)
 
-- Hol tartasz jelzés + időbélyeg, VLC HTTP seek / pozícióolvasás
+- “Where you left off” indicator + timestamp, VLC HTTP seek / position read
 
 ### [v0.1.x](https://github.com/szobek/series-watcher/releases)
 
-- Első nyilvános kiadás: mappa + lejátszó, folytatás alapok
+- First public release: folder + player, basic resume
 
-## Licenc
+## License
 
 [MIT](LICENSE)

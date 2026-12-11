@@ -13,7 +13,14 @@ public partial class StatsWindow : Window
         HeadingText.Text = loc.T("stats.heading");
         LifetimeLabel.Text = stats.LifetimeWatchedLabel;
         LifetimeHint.Text = loc.T("stats.lifetime");
-        LineLibraries.Text = loc.Format("stats.library", stats.LibraryCount, stats.SeriesCount, stats.MovieCount);
+        var movieWord = stats.MovieCount == 1 ? loc.T("stats.word_movie") : loc.T("stats.word_movies");
+        LineLibraries.Text = loc.Format(
+            "stats.library",
+            stats.LibraryCount,
+            stats.SeriesCount,
+            loc.T("stats.word_series"),
+            stats.MovieCount,
+            movieWord);
         LineCompleted.Text = loc.Format("stats.completed", stats.CompletedTitles);
         LineInProgress.Text = loc.Format("stats.in_progress", stats.InProgressTitles);
         LineEpisodes.Text = loc.Format("stats.episodes", stats.EpisodesWatched);
