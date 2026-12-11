@@ -24,6 +24,7 @@ public partial class MainWindow : Window
     private readonly ProgressService _progress = new();
     private readonly StatsService _stats = new();
     private readonly ThemeService _themes = new();
+    private readonly LocalizationService _loc = LocalizationService.Current;
 
     private AppSettings _settings = new();
     private readonly ObservableCollection<LibraryItemViewModel> _libraries = [];
@@ -32,6 +33,7 @@ public partial class MainWindow : Window
     private Forms.NotifyIcon? _tray;
     private bool _uiReady;
     private bool _themeComboReady;
+    private bool _languageComboReady;
 
     public MainWindow()
     {
@@ -46,23 +48,26 @@ public partial class MainWindow : Window
         {
             _settings = _storage.Load();
             NormalizeLibraryTitles();
+            ApplyLanguage(_settings.LanguageId, save: false, refreshUi: false);
             ApplyTheme(_settings.ThemeId, save: false);
+            InitLanguageCombo();
             InitThemeCombo();
+            ApplyUiLanguage();
             _uiReady = true;
             RefreshPlayers();
             ReloadLibraries();
             SetupTray();
-            SetStatus("Beállítások betöltve. Enter = folytatás, N = következő.");
+            SetStatus(_loc.T("status.settings_loaded"));
         }
         catch (Exception ex)
         {
             _uiReady = true;
             MessageBox.Show(
-                "Indítási hiba:\n" + ex.Message,
-                "Series Watcher",
+                _loc.Format("status.init_error_title", ex.Message),
+                _loc.T("msg.app_title"),
                 MessageBoxButton.OK,
                 MessageBoxImage.Error);
-            SetStatus("Indítási hiba — részletek: %LocalAppData%\\SeriesWatcher\\crash.log");
+            SetStatus(_loc.T("status.init_error"));
             try
             {
                 var folder = Path.Combine(
@@ -109,11 +114,7 @@ public partial class MainWindow : Window
             _tray.DoubleClick += (_, _) => Dispatcher.BeginInvoke(RestoreFromTray);
 
             var menu = new Forms.ContextMenuStrip();
-            menu.Items.Add("Folytatás most", null, (_, _) => Dispatcher.BeginInvoke(new Action(() => ContinueWatching_Click(this, new RoutedEventArgs()))));
-            menu.Items.Add("Megnyitás", null, (_, _) => Dispatcher.BeginInvoke(RestoreFromTray));
-            menu.Items.Add("Statisztika", null, (_, _) => Dispatcher.BeginInvoke(new Action(() => Stats_Click(this, new RoutedEventArgs()))));
-            menu.Items.Add(new Forms.ToolStripSeparator());
-            menu.Items.Add("Kilépés", null, (_, _) => Dispatcher.BeginInvoke(new Action(Close)));
+            RebuildTrayMenu(menu);
             _tray.ContextMenuStrip = menu;
         }
         catch
@@ -121,6 +122,16 @@ public partial class MainWindow : Window
             _tray?.Dispose();
             _tray = null;
         }
+    }
+
+    private void RebuildTrayMenu(Forms.ContextMenuStrip menu)
+    {
+        menu.Items.Clear();
+        menu.Items.Add(_loc.T("btn.continue_now"), null, (_, _) => Dispatcher.BeginInvoke(new Action(() => ContinueWatching_Click(this, new RoutedEventArgs()))));
+        menu.Items.Add(_loc.T("tray.open"), null, (_, _) => Dispatcher.BeginInvoke(RestoreFromTray));
+        menu.Items.Add(_loc.T("btn.stats"), null, (_, _) => Dispatcher.BeginInvoke(new Action(() => Stats_Click(this, new RoutedEventArgs()))));
+        menu.Items.Add(new Forms.ToolStripSeparator());
+        menu.Items.Add(_loc.T("tray.exit"), null, (_, _) => Dispatcher.BeginInvoke(new Action(Close)));
     }
 
     private void RestoreFromTray()
@@ -144,8 +155,8 @@ public partial class MainWindow : Window
             ShowInTaskbar = false;
             _tray?.ShowBalloonTip(
                 2000,
-                "Series Watcher",
-                "A tálcán fut. Dupla kattintás vagy jobb klikk: megnyitás.",
+                _loc.T("msg.app_title"),
+                _loc.T("tray.balloon"),
                 Forms.ToolTipIcon.Info);
         }
     }
@@ -350,8 +361,8 @@ public partial class MainWindow : Window
         {
             var first = resume;
             return first is null
-                ? "Hol tartasz: még nem indult"
-                : $"Kezdés: {TitleCleaner.ShortFileLabel(first.FilePath)}";
+                ? _loc.T("progress.not_started")
+                : _loc.Format("progress.start", TitleCleaner.ShortFileLabel(first.FilePath));
         }
 
         var progress = _progress.Find(item, resume);
@@ -359,10 +370,10 @@ public partial class MainWindow : Window
         var label = TitleCleaner.ShortFileLabel(resume.FilePath);
         if (progress?.Watched == true)
         {
-            return $"Hol tartasz: {label} · kész";
+            return _loc.Format("progress.at", label, _loc.T("progress.done"));
         }
 
-        return $"Hol tartasz: {label} · {time}";
+        return _loc.Format("progress.where", label, time);
     }
 
     private void SearchOrFilter_Changed(object sender, RoutedEventArgs e)
@@ -421,7 +432,7 @@ public partial class MainWindow : Window
         var resume = _progress.ResolveResumeVideo(vm.Item, _currentVideos);
         if (resume is null)
         {
-            ProgressLabel.Text = "Nincs lejátszható videófájl a mappában.";
+            ProgressLabel.Text = _loc.T("progress.no_files");
             ResumeHintLabel.Text = string.Empty;
             SetActionEnabled(false);
             return;
@@ -430,12 +441,12 @@ public partial class MainWindow : Window
         var seconds = _progress.GetResumeSeconds(vm.Item, resume);
         var hasProgress = _progress.Find(vm.Item, resume) is not null || !string.IsNullOrWhiteSpace(vm.Item.LastPlayedFilePath);
         ProgressLabel.Text = hasProgress
-            ? $"Hol tartasz: {resume.DisplayName} · {PlaybackTime.Format(seconds)}"
-            : $"Kezdés: {resume.DisplayName}";
-        ResumeHintLabel.Text = "VLC: pozíció automatikus, következő részek a lejátszási listában. Enter = folytatás, N = következő.";
+            ? _loc.Format("progress.where", resume.DisplayName, PlaybackTime.Format(seconds))
+            : _loc.Format("progress.start", resume.DisplayName);
+        ResumeHintLabel.Text = _loc.T("hint.vlc");
 
         SetActionEnabled(true);
-        ContinueButton.Content = hasProgress && seconds > 0 ? "Folytatás" : "Indítás";
+        ContinueButton.Content = hasProgress && seconds > 0 ? _loc.T("btn.continue") : _loc.T("btn.start");
         NextButton.Visibility = vm.Item.Kind == LibraryKind.Series ? Visibility.Visible : Visibility.Collapsed;
         SavePositionButton.IsEnabled = hasProgress;
     }
@@ -455,15 +466,15 @@ public partial class MainWindow : Window
             return;
         }
 
-        DetailTitle.Text = "Nincs kijelölve";
-        DetailSubtitle.Text = "Adj hozzá egy sorozat- vagy filmmappát a kezdéshez.";
+        DetailTitle.Text = _loc.T("detail.none");
+        DetailSubtitle.Text = _loc.T("detail.none_hint");
         ProgressLabel.Text = string.Empty;
         ResumeHintLabel.Text = string.Empty;
         EpisodeList.ItemsSource = null;
         _currentVideos = [];
         SetActionEnabled(false);
         RenameButton.IsEnabled = false;
-        ContinueButton.Content = "Folytatás";
+        ContinueButton.Content = _loc.T("btn.continue");
         NextButton.Visibility = Visibility.Visible;
     }
 
@@ -483,12 +494,12 @@ public partial class MainWindow : Window
         vm.Item.DisplayTitle = dialog.NewTitle;
         _storage.Save(_settings);
         ReloadLibraries(vm.Item.Id);
-        SetStatus($"Átnevezve: {dialog.NewTitle}");
+        SetStatus(_loc.Format("status.renamed", dialog.NewTitle));
     }
 
     private void AddLibrary_Click(object sender, RoutedEventArgs e)
     {
-        var dialog = new OpenFolderDialog { Title = "Sorozat- vagy filmmappa kiválasztása" };
+        var dialog = new OpenFolderDialog { Title = _loc.T("msg.pick_folder") };
         if (dialog.ShowDialog() != true || string.IsNullOrWhiteSpace(dialog.FolderName))
         {
             return;
@@ -497,14 +508,14 @@ public partial class MainWindow : Window
         var folder = dialog.FolderName;
         if (_settings.Libraries.Any(l => string.Equals(l.FolderPath, folder, StringComparison.OrdinalIgnoreCase)))
         {
-            MessageBox.Show("Ez a mappa már szerepel a könyvtárban.", "Series Watcher",
+            MessageBox.Show(_loc.T("msg.folder_exists"), _loc.T("msg.app_title"),
                 MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
 
         var kindChoice = MessageBox.Show(
-            "Sorozatként adod hozzá?\n\nIgen = sorozat\nNem = film",
-            "Series Watcher", MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
+            _loc.T("msg.kind_prompt"),
+            _loc.T("msg.app_title"), MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
         if (kindChoice is MessageBoxResult.Cancel or MessageBoxResult.None)
         {
             return;
@@ -513,8 +524,8 @@ public partial class MainWindow : Window
         var videos = _scanner.Scan(folder);
         if (videos.Count == 0)
         {
-            var proceed = MessageBox.Show("A mappában nem található videófájl. Mégis hozzáadod?",
-                "Series Watcher", MessageBoxButton.YesNo, MessageBoxImage.Question);
+            var proceed = MessageBox.Show(_loc.T("msg.no_videos"),
+                _loc.T("msg.app_title"), MessageBoxButton.YesNo, MessageBoxImage.Question);
             if (proceed != MessageBoxResult.Yes)
             {
                 return;
@@ -532,7 +543,7 @@ public partial class MainWindow : Window
         _settings.Libraries.Add(item);
         _storage.Save(_settings);
         ReloadLibraries(item.Id);
-        SetStatus($"{item.EffectiveTitle} hozzáadva.");
+        SetStatus(_loc.Format("status.added", item.EffectiveTitle));
     }
 
     private void ContinueWatching_Click(object sender, RoutedEventArgs e)
@@ -645,8 +656,8 @@ public partial class MainWindow : Window
                 if (startSeconds > 0 && !PlayerKindDetector.SupportsSeek(kind))
                 {
                     MessageBox.Show(
-                        "Ez a médialejátszó nem tud időbélyegtől indítani.\nVálaszd a VLC-t (ajánlott).",
-                        "Series Watcher", MessageBoxButton.OK, MessageBoxImage.Warning);
+                        _loc.T("msg.seek_unsupported"),
+                        _loc.T("msg.app_title"), MessageBoxButton.OK, MessageBoxImage.Warning);
                 }
 
                 var launch = _launcher.Launch(
@@ -667,8 +678,8 @@ public partial class MainWindow : Window
             _progress.Upsert(item, video, startSeconds, durationSeconds: null);
             _storage.Save(_settings);
             ReloadLibraries(item.Id);
-            SetStatus($"Lejátszás: {video.DisplayName} @ {PlaybackTime.Format(startSeconds)}" +
-                      (subtitle is null ? string.Empty : " · felirat"));
+            SetStatus(_loc.Format("status.playing", video.DisplayName, PlaybackTime.Format(startSeconds)) +
+                      (subtitle is null ? string.Empty : _loc.T("status.playing_sub")));
 
             if (!promptPositionOnExit || process is null)
             {
@@ -683,7 +694,7 @@ public partial class MainWindow : Window
                 {
                     if (IsLoaded)
                     {
-                        SetStatus($"Lejátszás: {video.DisplayName} · {PlaybackTime.Format(seconds)} (VLC)");
+                        SetStatus(_loc.Format("status.playing_vlc", video.DisplayName, PlaybackTime.Format(seconds)));
                     }
                 });
                 trackTask = tracker.TrackUntilExitAsync(process, startSeconds, uiProgress, cts.Token);
@@ -713,8 +724,8 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            MessageBox.Show(ex.Message, "Lejátszási hiba", MessageBoxButton.OK, MessageBoxImage.Error);
-            SetStatus("Lejátszás sikertelen.");
+            MessageBox.Show(ex.Message, _loc.T("msg.playback_error"), MessageBoxButton.OK, MessageBoxImage.Error);
+            SetStatus(_loc.T("status.play_failed"));
         }
         finally
         {
@@ -745,8 +756,8 @@ public partial class MainWindow : Window
         _storage.Save(_settings);
         ReloadLibraries(item.Id);
         SetStatus(saved.Watched
-            ? $"Rész kész (VLC). {TitleCleaner.ShortFileLabel(video.FilePath)}"
-            : $"Pozíció mentve VLC-ből: {PlaybackTime.Format(saved.PositionSeconds)}");
+            ? _loc.Format("status.episode_done_vlc", TitleCleaner.ShortFileLabel(video.FilePath))
+            : _loc.Format("status.progress_saved_vlc", PlaybackTime.Format(saved.PositionSeconds)));
 
         static int startSafe(LibraryItem i) => i.LastPositionSeconds;
     }
@@ -780,7 +791,7 @@ public partial class MainWindow : Window
 
         _storage.Save(_settings);
         ReloadLibraries(item.Id);
-        SetStatus($"Pozíció mentve: {BuildProgressLabel(item, video)}");
+        SetStatus(_loc.Format("status.position_saved", BuildProgressLabel(item, video)));
     }
 
     private void Remove_Click(object sender, RoutedEventArgs e)
@@ -790,7 +801,7 @@ public partial class MainWindow : Window
             return;
         }
 
-        if (MessageBox.Show($"Eltávolítod a listából: {vm.Title}?", "Series Watcher",
+        if (MessageBox.Show(_loc.Format("msg.remove_confirm", vm.Title), _loc.T("msg.app_title"),
                 MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
         {
             return;
@@ -799,7 +810,7 @@ public partial class MainWindow : Window
         _settings.Libraries.RemoveAll(l => l.Id == vm.Item.Id);
         _storage.Save(_settings);
         ReloadLibraries();
-        SetStatus($"{vm.Title} eltávolítva.");
+        SetStatus(_loc.Format("status.removed", vm.Title));
     }
 
     private void Stats_Click(object sender, RoutedEventArgs e)
@@ -811,7 +822,7 @@ public partial class MainWindow : Window
     private void RefreshPlayers_Click(object sender, RoutedEventArgs e)
     {
         RefreshPlayers();
-        SetStatus("Médialejátszók frissítve.");
+        SetStatus(_loc.T("status.players_refreshed"));
     }
 
     private void VlcDownloadLink_RequestNavigate(object sender, RequestNavigateEventArgs e)
@@ -844,6 +855,13 @@ public partial class MainWindow : Window
         _themeComboReady = true;
     }
 
+    private void InitLanguageCombo()
+    {
+        LanguageCombo.ItemsSource = _loc.Languages;
+        LanguageCombo.SelectedItem = _loc.GetLanguage(_settings.LanguageId);
+        _languageComboReady = true;
+    }
+
     private void ApplyTheme(string? themeId, bool save)
     {
         var theme = _themes.GetTheme(themeId);
@@ -855,6 +873,79 @@ public partial class MainWindow : Window
         }
     }
 
+    private void ApplyLanguage(string? languageId, bool save, bool refreshUi)
+    {
+        var language = _loc.GetLanguage(languageId);
+        _loc.SetLanguage(language.Id);
+        _settings.LanguageId = language.Id;
+        if (save)
+        {
+            _storage.Save(_settings);
+        }
+
+        if (refreshUi)
+        {
+            ApplyUiLanguage();
+            if (_tray?.ContextMenuStrip is { } menu)
+            {
+                RebuildTrayMenu(menu);
+            }
+
+            var selectedId = GetSelectedItem()?.Item.Id;
+            ReloadLibraries(selectedId);
+        }
+    }
+
+    private void ApplyUiLanguage()
+    {
+        TaglineText.Text = _loc.T("app.tagline");
+        LanguageLabel.Text = _loc.T("label.language");
+        ThemeLabel.Text = _loc.T("label.theme");
+        StatsButton.Content = _loc.T("btn.stats");
+        AddFolderButton.Content = _loc.T("btn.add_folder");
+        ContinueBadge.Text = _loc.T("continue.badge");
+        ContinueNowButton.Content = _loc.T("btn.continue_now");
+        PlayerLabel.Text = _loc.T("label.player");
+        RefreshPlayersButton.Content = _loc.T("btn.refresh");
+        VlcDownloadRun.Text = _loc.T("link.vlc");
+        SearchBox.ToolTip = _loc.T("search.tooltip");
+        LibraryHeading.Text = _loc.T("library.title");
+        CtxContinue.Header = _loc.T("menu.continue");
+        CtxNext.Header = _loc.T("menu.next");
+        CtxRename.Header = _loc.T("menu.rename");
+        CtxSavePosition.Header = _loc.T("menu.save_position");
+        CtxRemove.Header = _loc.T("menu.remove");
+        ContinueButton.Content = _loc.T("btn.continue");
+        NextButton.Content = _loc.T("btn.next");
+        RestartButton.Content = _loc.T("btn.restart");
+        SavePositionButton.Content = _loc.T("btn.save_position");
+        RenameButton.Content = _loc.T("btn.rename");
+        EpisodesHeading.Text = _loc.T("label.episodes");
+        RemoveButton.Content = _loc.T("btn.remove");
+        ShortcutHint.Text = _loc.T("shortcuts");
+        StatusText.Text = _loc.T("status.ready");
+
+        var selectedTag = (FilterCombo.SelectedItem as ComboBoxItem)?.Tag as string ?? "All";
+        FilterCombo.Items.Clear();
+        FilterCombo.Items.Add(new ComboBoxItem { Content = _loc.T("filter.all"), Tag = "All" });
+        FilterCombo.Items.Add(new ComboBoxItem { Content = _loc.T("filter.new"), Tag = "New" });
+        FilterCombo.Items.Add(new ComboBoxItem { Content = _loc.T("filter.in_progress"), Tag = "InProgress" });
+        FilterCombo.Items.Add(new ComboBoxItem { Content = _loc.T("filter.watched"), Tag = "Watched" });
+        foreach (ComboBoxItem item in FilterCombo.Items)
+        {
+            if (string.Equals(item.Tag as string, selectedTag, StringComparison.Ordinal))
+            {
+                FilterCombo.SelectedItem = item;
+                break;
+            }
+        }
+
+        if (FilterCombo.SelectedItem is null && FilterCombo.Items.Count > 0)
+        {
+            FilterCombo.SelectedIndex = 0;
+        }
+    }
+
     private void ThemeCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (!_themeComboReady || ThemeCombo.SelectedItem is not AppTheme theme)
@@ -863,7 +954,17 @@ public partial class MainWindow : Window
         }
 
         ApplyTheme(theme.Id, save: true);
-        SetStatus($"Téma: {theme.DisplayName}");
+        SetStatus(_loc.Format("status.theme", theme.DisplayName));
+    }
+
+    private void LanguageCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_languageComboReady || LanguageCombo.SelectedItem is not AppLanguage language)
+        {
+            return;
+        }
+
+        ApplyLanguage(language.Id, save: true, refreshUi: true);
     }
 
     private void Window_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)

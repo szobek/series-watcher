@@ -18,15 +18,15 @@ public sealed class WatchStatistics
 
     private static string FormatHours(long seconds)
     {
+        var loc = LocalizationService.Current;
         if (seconds <= 0)
         {
-            return "0 óra";
+            return loc.T("stats.hours_zero");
         }
 
         var hours = seconds / 3600.0;
-        return hours >= 10
-            ? $"{hours:0} óra"
-            : $"{hours:0.#} óra";
+        var formatted = hours >= 10 ? $"{hours:0}" : $"{hours:0.#}";
+        return loc.Format("stats.hours", formatted);
     }
 }
 

@@ -3,9 +3,9 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Series Watcher"
         Height="860"
-        Width="1040"
+        Width="1100"
         MinHeight="720"
-        MinWidth="900"
+        MinWidth="960"
         Background="{DynamicResource BgBrush}"
         Foreground="{DynamicResource TextBrush}"
         FontFamily="Segoe UI"
@@ -27,23 +27,29 @@
         <DockPanel Grid.Row="0" Margin="0,0,0,14">
             <StackPanel>
                 <TextBlock Text="Series Watcher" FontSize="28" FontWeight="SemiBold"/>
-                <TextBlock Text="Folytasd a sorozatot vagy filmet ott, ahol abbahagytad."
+                <TextBlock x:Name="TaglineText"
                            Foreground="{DynamicResource MutedBrush}" Margin="0,4,0,0"/>
             </StackPanel>
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                <TextBlock Text="Téma" VerticalAlignment="Center" Margin="0,0,8,0"
+                <TextBlock x:Name="LanguageLabel" VerticalAlignment="Center" Margin="0,0,8,0"
+                           Foreground="{DynamicResource MutedBrush}" FontSize="12"/>
+                <ComboBox x:Name="LanguageCombo"
+                          Width="110"
+                          Margin="0,0,12,0"
+                          DisplayMemberPath="DisplayName"
+                          SelectionChanged="LanguageCombo_SelectionChanged"/>
+                <TextBlock x:Name="ThemeLabel" VerticalAlignment="Center" Margin="0,0,8,0"
                            Foreground="{DynamicResource MutedBrush}" FontSize="12"/>
                 <ComboBox x:Name="ThemeCombo"
                           Width="130"
                           Margin="0,0,10,0"
                           DisplayMemberPath="DisplayName"
                           SelectionChanged="ThemeCombo_SelectionChanged"/>
-                <Button Content="Statisztika" Style="{StaticResource SecondaryButton}" Margin="0,0,8,0" Click="Stats_Click"/>
-                <Button Content="Mappa hozzáadása" Style="{StaticResource SecondaryButton}" Click="AddLibrary_Click"/>
+                <Button x:Name="StatsButton" Style="{StaticResource SecondaryButton}" Margin="0,0,8,0" Click="Stats_Click"/>
+                <Button x:Name="AddFolderButton" Style="{StaticResource SecondaryButton}" Click="AddLibrary_Click"/>
             </StackPanel>
         </DockPanel>
 
-        <!-- Continue watching -->
         <Border x:Name="ContinueWatchingPanel"
                 Grid.Row="1"
                 Background="{DynamicResource ContinuePanelBrush}"
@@ -59,12 +65,12 @@
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
                 <StackPanel>
-                    <TextBlock Text="CONTINUE WATCHING" FontSize="11" FontWeight="SemiBold"
+                    <TextBlock x:Name="ContinueBadge" FontSize="11" FontWeight="SemiBold"
                                Foreground="{DynamicResource AccentDarkBrush}"/>
                     <TextBlock x:Name="ContinueTitle" FontSize="20" FontWeight="SemiBold" Margin="0,6,0,0" TextWrapping="Wrap"/>
                     <TextBlock x:Name="ContinueSubtitle" Foreground="{DynamicResource TextBrush}" Opacity="0.72" Margin="0,4,0,0" TextWrapping="Wrap"/>
                 </StackPanel>
-                <Button Grid.Column="1" Content="Folytatás most" Style="{StaticResource PrimaryButton}"
+                <Button x:Name="ContinueNowButton" Grid.Column="1" Style="{StaticResource PrimaryButton}"
                         VerticalAlignment="Center" Margin="16,0,0,0" Click="ContinueWatching_Click"/>
             </Grid>
         </Border>
@@ -78,14 +84,14 @@
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
-                <TextBlock Text="Médialejátszó" VerticalAlignment="Center" Margin="0,0,12,0" FontWeight="SemiBold"/>
+                <TextBlock x:Name="PlayerLabel" VerticalAlignment="Center" Margin="0,0,12,0" FontWeight="SemiBold"/>
                 <ComboBox x:Name="PlayerCombo" Grid.Column="1" DisplayMemberPath="Name"
                           SelectionChanged="PlayerCombo_SelectionChanged"/>
-                <Button Grid.Column="2" Content="Frissítés" Style="{StaticResource SecondaryButton}"
+                <Button x:Name="RefreshPlayersButton" Grid.Column="2" Style="{StaticResource SecondaryButton}"
                         Margin="10,0,0,0" Click="RefreshPlayers_Click"/>
                 <TextBlock Grid.Column="3" VerticalAlignment="Center" Margin="14,0,0,0">
                     <Hyperlink NavigateUri="https://www.videolan.org/vlc/" RequestNavigate="VlcDownloadLink_RequestNavigate">
-                        <Run Text="VLC letöltése (ingyenes)"/>
+                        <Run x:Name="VlcDownloadRun"/>
                     </Hyperlink>
                 </TextBlock>
             </Grid>
@@ -96,15 +102,9 @@
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="160"/>
             </Grid.ColumnDefinitions>
-            <TextBox x:Name="SearchBox" ToolTip="Keresés a könyvtárban"
-                     TextChanged="SearchOrFilter_Changed"/>
+            <TextBox x:Name="SearchBox" TextChanged="SearchOrFilter_Changed"/>
             <ComboBox x:Name="FilterCombo" Grid.Column="1" Margin="10,0,0,0"
-                      SelectionChanged="SearchOrFilter_Changed">
-                <ComboBoxItem Content="Összes" Tag="All" IsSelected="True"/>
-                <ComboBoxItem Content="Új" Tag="New"/>
-                <ComboBoxItem Content="Folyamatban" Tag="InProgress"/>
-                <ComboBoxItem Content="Megnézve" Tag="Watched"/>
-            </ComboBox>
+                      SelectionChanged="SearchOrFilter_Changed"/>
         </Grid>
 
         <Grid Grid.Row="4">
@@ -117,7 +117,7 @@
             <Border Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource BorderBrushKey}"
                     BorderThickness="1" CornerRadius="12" Padding="12">
                 <DockPanel>
-                    <TextBlock DockPanel.Dock="Top" Text="Könyvtár" FontWeight="SemiBold" Margin="4,2,4,10"/>
+                    <TextBlock x:Name="LibraryHeading" DockPanel.Dock="Top" FontWeight="SemiBold" Margin="4,2,4,10"/>
                     <ListBox x:Name="LibraryList"
                              ItemContainerStyle="{StaticResource LibraryListItemStyle}"
                              ScrollViewer.HorizontalScrollBarVisibility="Disabled"
@@ -126,13 +126,13 @@
                              PreviewMouseRightButtonDown="LibraryList_PreviewMouseRightButtonDown">
                         <ListBox.ContextMenu>
                             <ContextMenu>
-                                <MenuItem Header="Folytatás / Indítás" Click="Continue_Click"/>
-                                <MenuItem Header="Következő rész" Click="Next_Click"/>
+                                <MenuItem x:Name="CtxContinue" Click="Continue_Click"/>
+                                <MenuItem x:Name="CtxNext" Click="Next_Click"/>
                                 <Separator/>
-                                <MenuItem Header="Átnevezés…" InputGestureText="F2" Click="Rename_Click"/>
-                                <MenuItem Header="Pozíció mentése…" Click="SavePosition_Click"/>
+                                <MenuItem x:Name="CtxRename" InputGestureText="F2" Click="Rename_Click"/>
+                                <MenuItem x:Name="CtxSavePosition" Click="SavePosition_Click"/>
                                 <Separator/>
-                                <MenuItem Header="Eltávolítás a listából" Click="Remove_Click"
+                                <MenuItem x:Name="CtxRemove" Click="Remove_Click"
                                           Foreground="{DynamicResource DangerBrush}"/>
                             </ContextMenu>
                         </ListBox.ContextMenu>
@@ -163,25 +163,25 @@
                     BorderThickness="1" CornerRadius="12" Padding="16">
                 <DockPanel>
                     <StackPanel DockPanel.Dock="Top">
-                        <TextBlock x:Name="DetailTitle" Text="Nincs kijelölve" FontSize="20" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                        <TextBlock x:Name="DetailTitle" FontSize="20" FontWeight="SemiBold" TextWrapping="Wrap"/>
                         <TextBlock x:Name="DetailSubtitle" Foreground="{DynamicResource MutedBrush}" Margin="0,6,0,0" TextWrapping="Wrap"/>
                         <TextBlock x:Name="ProgressLabel" Foreground="{DynamicResource AccentBrush}" Margin="0,14,0,0"
                                    FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap"/>
                         <TextBlock x:Name="ResumeHintLabel" Foreground="{DynamicResource MutedBrush}" Margin="0,6,0,0" TextWrapping="Wrap"/>
-                        <Button x:Name="ContinueButton" Content="Folytatás" Style="{StaticResource PrimaryButton}"
+                        <Button x:Name="ContinueButton" Style="{StaticResource PrimaryButton}"
                                 Margin="0,14,0,8" Click="Continue_Click"/>
-                        <Button x:Name="NextButton" Content="Következő rész" Style="{StaticResource SecondaryButton}"
+                        <Button x:Name="NextButton" Style="{StaticResource SecondaryButton}"
                                 Margin="0,0,0,8" Click="Next_Click"/>
-                        <Button x:Name="RestartButton" Content="Újrakezdés az elejétől" Style="{StaticResource SecondaryButton}"
+                        <Button x:Name="RestartButton" Style="{StaticResource SecondaryButton}"
                                 Margin="0,0,0,8" Click="Restart_Click"/>
-                        <Button x:Name="SavePositionButton" Content="Pozíció mentése…" Style="{StaticResource SecondaryButton}"
+                        <Button x:Name="SavePositionButton" Style="{StaticResource SecondaryButton}"
                                 Margin="0,0,0,8" Click="SavePosition_Click"/>
-                        <Button x:Name="RenameButton" Content="Átnevezés…" Style="{StaticResource SecondaryButton}"
+                        <Button x:Name="RenameButton" Style="{StaticResource SecondaryButton}"
                                 Margin="0,0,0,8" Click="Rename_Click"/>
-                        <TextBlock Text="Epizódok / fájlok" FontWeight="SemiBold" Margin="0,10,0,8"/>
+                        <TextBlock x:Name="EpisodesHeading" FontWeight="SemiBold" Margin="0,10,0,8"/>
                     </StackPanel>
 
-                    <Button DockPanel.Dock="Bottom" Content="Eltávolítás a listából"
+                    <Button x:Name="RemoveButton" DockPanel.Dock="Bottom"
                             Style="{StaticResource SecondaryButton}" Foreground="{DynamicResource DangerBrush}"
                             Margin="0,12,0,0" Click="Remove_Click"/>
 
@@ -206,9 +206,8 @@
         </Grid>
 
         <DockPanel Grid.Row="5" Margin="0,12,0,0">
-            <TextBlock x:Name="ShortcutHint" DockPanel.Dock="Right" Foreground="{DynamicResource MutedBrush}"
-                       Text="Enter: folytatás · N: következő · F2: átnevezés · S: statisztika"/>
-            <TextBlock x:Name="StatusText" Foreground="{DynamicResource MutedBrush}" Text="Készen áll."/>
+            <TextBlock x:Name="ShortcutHint" DockPanel.Dock="Right" Foreground="{DynamicResource MutedBrush}"/>
+            <TextBlock x:Name="StatusText" Foreground="{DynamicResource MutedBrush}"/>
         </DockPanel>
     </Grid>
 </Window>

@@ -20,14 +20,16 @@ public sealed class LibraryItemViewModel
     public LibraryItem Item { get; }
     public string Title => Item.EffectiveTitle;
     public string FolderPath => Item.FolderPath;
-    public string KindLabel => Item.Kind == LibraryKind.Series ? "Sorozat" : "Film";
+    public string KindLabel => Item.Kind == LibraryKind.Series
+        ? LocalizationService.Current.T("kind.series")
+        : LocalizationService.Current.T("kind.movie");
     public string ProgressLabel { get; }
     public LibraryStatus Status { get; }
     public double ProgressFraction { get; }
     public string StatusLabel => Status switch
     {
-        LibraryStatus.Watched => "Megnézve",
-        LibraryStatus.InProgress => "Folyamatban",
-        _ => "Új"
+        LibraryStatus.Watched => LocalizationService.Current.T("status.watched"),
+        LibraryStatus.InProgress => LocalizationService.Current.T("status.in_progress"),
+        _ => LocalizationService.Current.T("status.new")
     };
 }

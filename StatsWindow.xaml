@@ -1,7 +1,6 @@
 <Window x:Class="SeriesWatcher.StatsWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Statisztika"
         Width="440"
         SizeToContent="Height"
         MinHeight="400"
@@ -18,13 +17,13 @@
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <TextBlock Text="Nézési statisztika"
+        <TextBlock x:Name="HeadingText"
                    FontSize="22"
                    FontWeight="SemiBold"/>
 
         <StackPanel Grid.Row="1" Margin="0,16,0,20">
             <TextBlock x:Name="LifetimeLabel" FontSize="28" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}"/>
-            <TextBlock Text="összes rögzített nézési idő" Foreground="{DynamicResource MutedBrush}" Margin="0,4,0,16"/>
+            <TextBlock x:Name="LifetimeHint" Foreground="{DynamicResource MutedBrush}" Margin="0,4,0,16"/>
 
             <TextBlock x:Name="LineLibraries" Margin="0,0,0,8"/>
             <TextBlock x:Name="LineCompleted" Margin="0,0,0,8"/>
@@ -33,8 +32,8 @@
             <TextBlock x:Name="LineTracked" Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,4"/>
         </StackPanel>
 
-        <Button Grid.Row="2"
-                Content="Bezárás"
+        <Button x:Name="CloseButton"
+                Grid.Row="2"
                 Style="{StaticResource PrimaryButton}"
                 HorizontalAlignment="Right"
                 Margin="0,0,0,4"

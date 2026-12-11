@@ -8,12 +8,17 @@ public partial class StatsWindow : Window
     public StatsWindow(WatchStatistics stats)
     {
         InitializeComponent();
+        var loc = LocalizationService.Current;
+        Title = loc.T("stats.title");
+        HeadingText.Text = loc.T("stats.heading");
         LifetimeLabel.Text = stats.LifetimeWatchedLabel;
-        LineLibraries.Text = $"Könyvtár: {stats.LibraryCount} ({stats.SeriesCount} sorozat, {stats.MovieCount} film)";
-        LineCompleted.Text = $"Kész cím: {stats.CompletedTitles}";
-        LineInProgress.Text = $"Folyamatban: {stats.InProgressTitles}";
-        LineEpisodes.Text = $"Megnézett epizód/film: {stats.EpisodesWatched}";
-        LineTracked.Text = $"Aktuális progress alapján: {stats.TrackedLabel}";
+        LifetimeHint.Text = loc.T("stats.lifetime");
+        LineLibraries.Text = loc.Format("stats.library", stats.LibraryCount, stats.SeriesCount, stats.MovieCount);
+        LineCompleted.Text = loc.Format("stats.completed", stats.CompletedTitles);
+        LineInProgress.Text = loc.Format("stats.in_progress", stats.InProgressTitles);
+        LineEpisodes.Text = loc.Format("stats.episodes", stats.EpisodesWatched);
+        LineTracked.Text = loc.Format("stats.tracked", stats.TrackedLabel);
+        CloseButton.Content = loc.T("btn.close");
     }
 
     private void Close_Click(object sender, RoutedEventArgs e) => Close();

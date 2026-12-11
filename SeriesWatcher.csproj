@@ -8,7 +8,7 @@
     <UseWPF>true</UseWPF>
     <UseWindowsForms>true</UseWindowsForms>
     <DefaultItemExcludes>$(DefaultItemExcludes);SeriesWatcher.Tests\**</DefaultItemExcludes>
-    <Version>0.4.2</Version>
+    <Version>0.5.0</Version>
     <AssemblyTitle>Series Watcher</AssemblyTitle>
     <Product>Series Watcher</Product>
     <Description>Folytasd a sorozat- és filmnézést ott, ahol abbahagytad.</Description>

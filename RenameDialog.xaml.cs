@@ -1,4 +1,5 @@
 using System.Windows;
+using SeriesWatcher.Services;
 using MessageBox = System.Windows.MessageBox;
 
 namespace SeriesWatcher;
@@ -8,6 +9,12 @@ public partial class RenameDialog : Window
     public RenameDialog(string currentTitle)
     {
         InitializeComponent();
+        var loc = LocalizationService.Current;
+        Title = loc.T("rename.title");
+        HeadingText.Text = loc.T("rename.heading");
+        HintText.Text = loc.T("rename.hint");
+        CancelButton.Content = loc.T("btn.cancel");
+        SaveButton.Content = loc.T("btn.save");
         TitleBox.Text = currentTitle;
         TitleBox.SelectAll();
         Loaded += (_, _) => TitleBox.Focus();
@@ -21,8 +28,8 @@ public partial class RenameDialog : Window
         if (string.IsNullOrWhiteSpace(title))
         {
             MessageBox.Show(
-                "A cím nem lehet üres.",
-                "Series Watcher",
+                LocalizationService.Current.T("rename.empty"),
+                LocalizationService.Current.T("msg.app_title"),
                 MessageBoxButton.OK,
                 MessageBoxImage.Warning);
             return;

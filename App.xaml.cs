@@ -15,11 +15,12 @@ public partial class App : System.Windows.Application
         try
         {
             var settings = new StorageService().Load();
+            LocalizationService.Current.SetLanguage(settings.LanguageId);
             new ThemeService().Apply(settings.ThemeId);
         }
         catch
         {
-            // Theme apply is best-effort before MainWindow loads.
+            // Theme/language apply is best-effort before MainWindow loads.
         }
 
         DispatcherUnhandledException += (_, args) =>
@@ -27,7 +28,7 @@ public partial class App : System.Windows.Application
             Log("Dispatcher", args.Exception);
             MessageBox.Show(
                 args.Exception.Message,
-                "Series Watcher hiba",
+                LocalizationService.Current.T("error.title"),
                 MessageBoxButton.OK,
                 MessageBoxImage.Error);
             args.Handled = true;

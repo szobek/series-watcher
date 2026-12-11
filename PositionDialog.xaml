@@ -1,7 +1,6 @@
 <Window x:Class="SeriesWatcher.PositionDialog"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Hol tartottál?"
         Width="440"
         SizeToContent="Height"
         MinHeight="320"
@@ -21,7 +20,7 @@
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <TextBlock Text="Mentett pozíció"
+        <TextBlock x:Name="HeadingText"
                    FontSize="18"
                    FontWeight="SemiBold"/>
         <TextBlock Grid.Row="1"
@@ -30,8 +29,8 @@
                    TextWrapping="Wrap"
                    Margin="0,8,0,0"/>
 
-        <TextBlock Grid.Row="2"
-                   Text="Időbélyeg (mm:ss vagy óó:pp:mm)"
+        <TextBlock x:Name="TimestampLabel"
+                   Grid.Row="2"
                    Margin="0,18,0,6"
                    FontWeight="SemiBold"/>
         <TextBox x:Name="PositionBox"
@@ -44,7 +43,6 @@
 
         <CheckBox x:Name="FinishedCheck"
                   Grid.Row="4"
-                  Content="Kész a rész — ugrás a következőre"
                   Foreground="{DynamicResource TextBrush}"
                   Margin="0,16,0,20"
                   VerticalAlignment="Top"/>
@@ -53,12 +51,12 @@
                     Orientation="Horizontal"
                     HorizontalAlignment="Right"
                     Margin="0,0,0,4">
-            <Button Content="Mégse"
+            <Button x:Name="CancelButton"
                     Style="{StaticResource SecondaryButton}"
                     Margin="0,0,8,0"
                     IsCancel="True"
                     Click="Cancel_Click"/>
-            <Button Content="Mentés"
+            <Button x:Name="SaveButton"
                     Style="{StaticResource PrimaryButton}"
                     IsDefault="True"
                     Click="Save_Click"/>

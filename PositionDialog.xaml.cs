@@ -9,6 +9,13 @@ public partial class PositionDialog : Window
     public PositionDialog(string fileLabel, int initialSeconds, bool showFinishedOption)
     {
         InitializeComponent();
+        var loc = LocalizationService.Current;
+        Title = loc.T("position.title");
+        HeadingText.Text = loc.T("position.heading");
+        TimestampLabel.Text = loc.T("position.timestamp");
+        FinishedCheck.Content = loc.T("position.finished");
+        CancelButton.Content = loc.T("btn.cancel");
+        SaveButton.Content = loc.T("btn.save");
         FileLabel.Text = fileLabel;
         PositionBox.Text = PlaybackTime.Format(initialSeconds);
         FinishedCheck.Visibility = showFinishedOption ? Visibility.Visible : Visibility.Collapsed;
@@ -24,8 +31,8 @@ public partial class PositionDialog : Window
         if (!PlaybackTime.TryParse(PositionBox.Text, out var seconds))
         {
             MessageBox.Show(
-                "Érvénytelen időformátum. Példa: 12:34 vagy 1:05:00",
-                "Series Watcher",
+                LocalizationService.Current.T("position.invalid"),
+                LocalizationService.Current.T("msg.app_title"),
                 MessageBoxButton.OK,
                 MessageBoxImage.Warning);
             return;
